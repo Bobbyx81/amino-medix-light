@@ -1531,9 +1531,39 @@ body.ad-app #adRoot .ad-setup-decor{z-index:0;}
 #adOverlay .ad-quick-save .ad-secondary{width:100%;margin-top:6px;}
 .ad-quick-saved{margin:6px 0 0;font-size:12px;color:#0f6b3a;}
 </style>
+<style id="v24-water-units">
+.cal-water .cal-water-actions{grid-template-columns:repeat(3,minmax(0,1fr));}
+.drink-equivalents,.drink-preview{margin:0;font-size:12px;color:#475569;line-height:1.4;overflow-wrap:anywhere;}
+.drink-equivalents{margin:0 0 10px;}
+.drink-preview{margin-top:6px;}
+.drink-preview:empty{display:none;}
+.drink-display{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0;font-size:12px;color:#3e5060;}
+.drink-switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;background:#eaf2f8;border:1px solid #dbe7f1;border-radius:12px;min-width:168px;}
+.drink-switch button,.cal-water .drink-switch button,#adOverlay .drink-switch button{min-height:34px!important;margin:0;padding:4px 12px!important;border:0!important;border-radius:9px;background:transparent!important;color:#334155!important;font-size:13px;font-weight:650;box-shadow:none;cursor:pointer;}
+.drink-switch button[aria-pressed="true"],.cal-water .drink-switch button[aria-pressed="true"],#adOverlay .drink-switch button[aria-pressed="true"]{background:#0b63a8!important;color:#fff!important;}
+.drink-switch button:focus-visible{outline:2px solid #0b63a8;outline-offset:2px;}
+.drink-custom-label{display:block;margin:12px 0 5px;font-size:12px;color:#3e5060;}
+.cal-water .cal-custom-water{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) auto;align-items:stretch;gap:6px;}
+.cal-water .cal-custom-water input{min-width:0;width:100%;}
+.cal-water .cal-custom-water button{flex:none;padding:6px 10px;}
+.cal-water .drink-unit-select,.cal-form .drink-unit-select,#adOverlay .drink-unit-select{min-width:0;width:auto;max-width:100%;min-height:40px;padding:6px 5px;font-size:13px;background:#fff;color:#0f172a;border:1px solid #d3e3f0;border-radius:10px;}
+.cal-water .drink-unit-select{width:100%;}
+.drink-goal-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:8px;}
+.drink-goal-row input,.drink-goal-row select{width:100%;}
+.drink-ad-chips{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:100%;margin:8px 0 4px;}
+#adOverlay .drink-ad-chips button{padding:9px 3px;font-size:13px;min-width:0;}
+.drink-ad .drink-unit-select{width:100%;font-size:14px;}
+#adOverlay .drink-ad-chips button{background:#eef6fc;border:1px solid #c9dfef;color:#0b4f86;font-weight:700;border-radius:12px;min-height:44px;}
+.drink-today{font-size:15px;font-weight:700;color:#0b63a8;margin:0 0 8px;}
+@media(max-width:350px){
+ .cal-water .cal-custom-water{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);}
+ .cal-water .cal-custom-water button{grid-column:1 / -1;}
+ .drink-ad-chips{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+</style>
 </head>
 <body>
-<div class="preview-banner" role="note"><small data-no-translate id="previewVersion" style="font-weight:700">Version 23 — Dec 31, 2026, 11:29 AM ET</small></div>
+<div class="preview-banner" role="note"><small data-no-translate id="previewVersion" style="font-weight:700">Version 24 — Dec 31, 2026, 11:53 AM ET</small></div>
 <main class="app">
   <div id="header"></div>
   <div id="screen" class="screen"></div>
@@ -3810,7 +3840,7 @@ function resetPhotoForNewImage() {
 }
 
 
-const PREVIEW_VERSION = "Version 23 — Dec 31, 2026, 11:29 AM ET";
+const PREVIEW_VERSION = "Version 24 — Dec 31, 2026, 11:53 AM ET";
 const SAVED_PROTOCOLS_KEY = "amino-medix-light-guided-preview-v2.saved-protocols";
 let savedProtocols = [];
 let savedStoragePersistent = true;
@@ -8931,6 +8961,165 @@ function calIcon(name){
 }
 function calMealName(id){const m=calMeals.find(x=>x[0]===id)||calMeals[0];return gt(m[1],m[2]);}
 
+// Version 24: drinking-water display and entry units. Logs and goals remain in mL.
+const DRINK_WATER_UNIT_KEY="amino-medix-light-water-unit";
+const DRINK_WATER_ML={oz:29.5735295625,L:1000,gal:3785.411784};
+let drinkWaterUnitMemory=null;
+function drinkValidUnit(u){return u==="oz"||u==="L"||u==="gal";}
+function drinkUnit(){
+ if(drinkWaterUnitMemory)return drinkWaterUnitMemory;
+ try{const u=localStorage.getItem(DRINK_WATER_UNIT_KEY);return drinkValidUnit(u)?u:"oz";}catch(e){return "oz";}
+}
+function drinkSetUnit(u){
+ if(!drinkValidUnit(u))return false;
+ try{localStorage.setItem(DRINK_WATER_UNIT_KEY,u);drinkWaterUnitMemory=null;return true;}
+ catch(e){drinkWaterUnitMemory=u;return false;}
+}
+function drinkToML(value,u=drinkUnit()){
+ if(!drinkValidUnit(u)||String(value??"").trim()==="")return NaN;
+ const n=Number(value);
+ if(!Number.isFinite(n))return NaN;
+ return n*DRINK_WATER_ML[u];
+}
+function drinkClampLimit(n,max){return Number.isFinite(n)&&n>max&&n-max<0.000001?max:n;}
+function drinkNumber(n,u=drinkUnit()){
+ let v=Number(n||0)/DRINK_WATER_ML[drinkValidUnit(u)?u:"oz"];
+ let d=u==="oz"?1:u==="L"?2:3;
+ if(v>0&&v<Math.pow(10,-d))d=6;
+ return v.toLocaleString(guidePrefs.lang==="es"?"es-ES":"en-US",{maximumFractionDigits:d});
+}
+function drinkText(ml,u=drinkUnit()){return drinkNumber(ml,u)+" "+u;}
+function drinkInputValue(ml,u){
+ return String(Number((Number(ml)/DRINK_WATER_ML[u]).toFixed(4)));
+}
+function drinkUnitName(u){
+ return u==="L"?gt("Liters (L)","Litros (L)"):u==="gal"?gt("Gallons (gal)","Galones (gal)"):gt("Fluid ounces (oz)","Onzas líquidas (oz)");
+}
+function drinkQuick(count=3,u=drinkUnit()){
+ return ({oz:[8,16,32,64],L:[0.25,0.5,1,2],gal:[0.25,0.5,1,1.5]}[u]||[8,16,32,64]).slice(0,count);
+}
+function drinkQuickNumber(n){return Number(n).toLocaleString(guidePrefs.lang==="es"?"es-ES":"en-US",{maximumFractionDigits:3});}
+function drinkUnitSelect(id,u=drinkUnit(),name=""){
+ return '<select id="'+id+'" class="drink-unit-select" '+(name?'name="'+name+'" ':'')+'aria-label="'+esc(gt("Water unit","Unidad de agua"))+'">'+
+ ["oz","L","gal"].map(x=>'<option value="'+x+'"'+(x===u?' selected':'')+'>'+esc(id==="calWaterCustomUnit"?({oz:gt("Ounces","Onzas"),L:gt("Liters","Litros"),gal:gt("Gallons","Galones")}[x]):drinkUnitName(x))+'</option>').join("")+'</select>';
+}
+function drinkSwitcher(){
+ const u=drinkUnit();
+ return '<div class="drink-display" data-no-translate><span>'+gt("Show water in","Mostrar agua en")+'</span><div class="drink-switch" role="group" aria-label="'+esc(gt("Drinking water units","Unidades de agua para beber"))+'">'+
+ ["oz","L","gal"].map(x=>'<button type="button" data-drink-unit="'+x+'" aria-pressed="'+(x===u)+'" title="'+esc(drinkUnitName(x))+'">'+(x==="oz"?gt("oz","oz"):x)+'</button>').join("")+'</div></div>';
+}
+function drinkEquivalents(ml,u=drinkUnit()){
+ return ["oz","L","gal"].filter(x=>x!==u).map(x=>drinkText(ml,x)).join(" · ");
+}
+function drinkLimitText(max,u=drinkUnit()){
+ // Round displayed limits down so the stated maximum is always valid.
+ const d=100;
+ const n=Math.floor((max/DRINK_WATER_ML[u])*d+0.0000001)/d;
+ return n.toLocaleString(guidePrefs.lang==="es"?"es-ES":"en-US",{maximumFractionDigits:2})+" "+u;
+}
+function drinkError(u=drinkUnit()){
+ if(!drinkValidUnit(u))u="oz";
+ const limit=drinkLimitText(20000,u);
+ return gt("Enter a water amount greater than zero and up to "+limit+".","Ingresa una cantidad de agua mayor que cero y hasta "+limit+".");
+}
+function drinkQuickNutrition(){
+ const u=drinkUnit();
+ return drinkQuick(3,u).map(n=>'<button type="button" data-cal="water" data-value="'+drinkToML(n,u)+'">+'+drinkQuickNumber(n)+' '+u+'</button>').join("");
+}
+function drinkQuickAd(){
+ const u=drinkUnit();
+ return '<div data-no-translate class="drink-ad-chips">'+drinkQuick(4,u).map(n=>adB("quickWater",drinkQuickNumber(n)+" "+u,"ad-option",String(drinkToML(n,u)))).join("")+'</div>';
+}
+function drinkGoalRead(){
+ const el=document.getElementById("calWaterGoal"),unit=document.getElementById("calWaterGoalUnit").value;
+ const v=el.value.trim();
+ if(v==="")return {ml:null,unit};
+ if(el.dataset.baseValue!==undefined&&el.dataset.baseValue===el.value&&el.dataset.baseMl!==undefined)
+   return {ml:Number(el.dataset.baseMl),unit};
+ return {ml:drinkClampLimit(drinkToML(v,unit),100000),unit};
+}
+function drinkPreview(prefix){
+ const isAd=prefix==="ad";
+ const input=document.getElementById(isAd?"ad-f-water":prefix);
+ const select=document.getElementById(isAd?"ad-f-drinkUnit":prefix+"Unit");
+ const out=document.getElementById(prefix+"Preview");
+ if(!input||!select||!out)return;
+ const n=prefix==="calWaterGoal"?drinkGoalRead().ml:drinkToML(input.value,select.value);
+ if(n!==null&&Number.isFinite(n)&&n>0)
+   out.textContent=gt("Equals ","Equivale a ")+drinkEquivalents(n,select.value);
+ else out.textContent="";
+}
+function drinkSyncNutrition(){
+ const section=document.querySelector(".cal-water");
+ if(!section)return;
+ const u=drinkUnit(),total=calTotal().water;
+ section.querySelector(".cal-water-head p").innerHTML='<strong>'+drinkNumber(total,u)+'</strong> '+u+(calData.waterGoal?' / '+drinkText(calData.waterGoal,u):'');
+ section.querySelector(".drink-equivalents").textContent=drinkEquivalents(total,u);
+ section.querySelector(".cal-water-actions").innerHTML=drinkQuickNutrition();
+ section.querySelectorAll("[data-drink-unit]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.drinkUnit===u)));
+ const custom=document.getElementById("calWaterCustom");
+ if(custom&&custom.value==="")document.getElementById("calWaterCustomUnit").value=u;
+ drinkPreview("calWaterCustom");
+}
+window.addEventListener("click",e=>{
+ const b=e.target instanceof Element?e.target.closest("[data-drink-unit]"):null;
+ if(!b)return;
+ e.preventDefault();e.stopImmediatePropagation();
+ const u=b.dataset.drinkUnit;
+ const saved=drinkSetUnit(u);
+ if(b.closest(".cal-water")){
+   drinkSyncNutrition();
+   if(!saved)calShowError(gt("This unit could not be saved on this device. It will be used until you close the app.","No se pudo guardar esta unidad en este dispositivo. Se usará hasta que cierres la aplicación."));
+ }else{
+   const sheet=b.closest(".drink-ad");
+   if(sheet){
+     sheet.querySelectorAll("[data-drink-unit]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.drinkUnit===u)));
+     sheet.querySelector(".ad-chips").innerHTML=drinkQuickAd();
+     sheet.querySelector(".drink-today").textContent=gt("Logged today: ","Registrado hoy: ")+drinkText(calTotal(todayStr()).water);
+     const input=document.getElementById("ad-f-water");
+     if(input&&input.value==="")document.getElementById("ad-f-drinkUnit").value=u;
+     drinkPreview("ad");
+     if(!saved)adToast(gt("This unit could not be saved on this device. It will be used until you close the app.","No se pudo guardar esta unidad en este dispositivo. Se usará hasta que cierres la aplicación."));
+   }
+   if(typeof adView!=="undefined"&&adView)adRefresh();
+ }
+},true);
+function drinkOnInput(e){
+ const id=e.target&&e.target.id;
+ if(id==="calWaterCustom"||id==="calWaterCustomUnit")drinkPreview("calWaterCustom");
+ else if(id==="calWaterGoal")drinkPreview("calWaterGoal");
+ else if(id==="ad-f-water"||id==="ad-f-drinkUnit")drinkPreview("ad");
+}
+document.addEventListener("input",drinkOnInput);
+document.addEventListener("change",e=>{
+ const id=e.target&&e.target.id;
+ if(id==="calWaterGoalUnit"){
+   const el=document.getElementById("calWaterGoal"),sel=e.target;
+   const old=el.dataset.unit||"oz",next=sel.value;
+   const v=el.value.trim();
+   if(v!==""){
+     let ml;
+     if(el.dataset.baseValue===el.value&&el.dataset.baseMl!==undefined)ml=Number(el.dataset.baseMl);
+     else ml=drinkToML(v,old);
+     if(Number.isFinite(ml)&&ml>0){
+       el.value=drinkInputValue(ml,next);
+       el.dataset.baseValue=el.value;el.dataset.baseMl=String(ml);
+     }
+   }
+   el.dataset.unit=next;
+   el.placeholder=next;
+   drinkPreview("calWaterGoal");
+ }
+ drinkOnInput(e);
+});
+window.addEventListener("storage",e=>{
+ if(e.key===DRINK_WATER_UNIT_KEY){
+   drinkWaterUnitMemory=null;
+   drinkSyncNutrition();
+   if(typeof adView!=="undefined"&&adView)adRefresh();
+ }
+});
+
 function calHome(){
  const t=calTotal(),day=calDay(),goal=calData.goal;
  const diff=goal?goal-t.calories:null;
@@ -8973,10 +9162,12 @@ function calHome(){
    h+='</section>';
  }
 
- h+='<section class="cal-water"><div class="cal-water-head"><span class="cal-meal-icon">'+calIcon("water")+'</span><div><h2>'+gt("Water","Agua")+'</h2><p><strong>'+calFmt(t.water)+'</strong> mL'+(calData.waterGoal?' / '+calFmt(calData.waterGoal)+' mL':'')+'</p></div>'+
+ const drinkU=drinkUnit();
+ h+='<section class="cal-water"><div class="cal-water-head"><span class="cal-meal-icon">'+calIcon("water")+'</span><div><h2>'+gt("Water","Agua")+'</h2><p><strong>'+drinkNumber(t.water,drinkU)+'</strong> '+drinkU+(calData.waterGoal?' / '+drinkText(calData.waterGoal,drinkU):'')+'</p></div>'+
  (day.water.length?'<button type="button" class="cal-text-btn" data-cal="undoWater">'+gt("Undo","Deshacer")+'</button>':'')+'</div>';
+ h+='<p class="drink-equivalents">'+esc(drinkEquivalents(t.water,drinkU))+'</p>'+drinkSwitcher();
  if(calData.waterGoal)h+='<div class="cal-bar"><i style="width:'+Math.min(100,t.water/calData.waterGoal*100)+'%;background:#2eb6ff"></i></div>';
- h+='<div class="cal-water-actions"><button type="button" data-cal="water" data-value="250">+250 mL</button><button type="button" data-cal="water" data-value="500">+500 mL</button></div><div class="cal-custom-water"><input id="calWaterCustom" type="number" inputmode="decimal" min="1" step="any" placeholder="'+gt("Custom amount (mL)","Otra cantidad (mL)")+'" aria-label="'+gt("Custom water amount in mL","Otra cantidad de agua en mL")+'"><button type="button" data-cal="customWater">'+gt("Add","Agregar")+'</button></div></section>';
+ h+='<div class="cal-water-actions">'+drinkQuickNutrition()+'</div><label class="drink-custom-label" for="calWaterCustom">'+gt("Custom amount","Otra cantidad")+'</label><div class="cal-custom-water"><input id="calWaterCustom" type="number" inputmode="decimal" min="0" step="any" placeholder="'+gt("Amount","Cantidad")+'" aria-label="'+gt("Custom water amount","Otra cantidad de agua")+'">'+drinkUnitSelect("calWaterCustomUnit",drinkU)+'<button type="button" data-cal="customWater">'+gt("Add","Agregar")+'</button></div><p class="drink-preview" id="calWaterCustomPreview" aria-live="polite"></p></section>';
 
  const dates=Array.from({length:7},(_,i)=>addDays(calDate,i-6));
  const max=Math.max(1,goal||0,...dates.map(d=>calTotal(d).calories));
@@ -9034,9 +9225,17 @@ function calGoalsScreen(){
  calInput("calGoal",gt("Daily calorie goal (kcal)","Meta diaria de calorías (kcal)"),calData.goal,"number",'placeholder="'+gt("Enter your goal","Ingresa tu meta")+'"')+
  '<h2>'+gt("Daily macro goals","Metas diarias de macronutrientes")+' <small>'+gt("Optional","Opcionales")+'</small></h2><div class="cal-three">'+
  calMacros.map(m=>'<div>'+calInput("calGoal-"+m[0],gt(m[1],m[2])+" (g)",calData.macros[m[0]],"number",'placeholder="—"')+'</div>').join("")+'</div>'+
- calInput("calWaterGoal",gt("Daily water goal (mL) — optional","Meta diaria de agua (mL) — opcional"),calData.waterGoal,"number",'placeholder="mL"')+
+ drinkGoalField()+
  '<p class="cal-form-note">'+gt("These goals apply to all days in your nutrition log.","Estas metas se aplican a todos los días de tu registro de nutrición.")+'</p>'+
  '<button type="submit" class="primary cal-submit">'+gt("Save goals","Guardar metas")+'</button></section></form></div>';
+}
+function drinkGoalField(){
+ const u=drinkUnit(),g=calData.waterGoal;
+ const value=g?drinkInputValue(g,u):"";
+ const extra='placeholder="'+u+'" data-unit="'+u+'"'+(g?' data-base-value="'+esc(value)+'" data-base-ml="'+esc(String(g))+'"':'');
+ return '<label for="calWaterGoal">'+gt("Daily water goal — optional","Meta diaria de agua — opcional")+'</label><div class="drink-goal-row">'+
+ '<input id="calWaterGoal" type="number" inputmode="decimal" min="0" step="any" value="'+esc(value)+'" '+extra+'>'+drinkUnitSelect("calWaterGoalUnit",u)+
+ '</div><p class="drink-preview" id="calWaterGoalPreview" aria-live="polite">'+(g?esc(gt("Equals ","Equivale a ")+drinkEquivalents(g,u)):'')+'</p>';
 }
 function calCollect(){
  if(!document.getElementById("calFoodForm"))return calFoodDraft;
@@ -9101,6 +9300,14 @@ document.getElementById("screen").addEventListener("submit",e=>{
    const ids=["calGoal",...calMacros.map(m=>"calGoal-"+m[0]),"calWaterGoal"],values={};
    for(const id of ids){
      const v=document.getElementById(id).value.trim();
+     if(id==="calWaterGoal"){
+       const goalRead=drinkGoalRead(),ml=goalRead.ml;
+       if(ml!==null&&(!Number.isFinite(ml)||ml<=0||ml>100000)){
+         const limit=drinkLimitText(100000,goalRead.unit);
+         calShowError(gt("Enter a water goal greater than zero and up to "+limit+", or leave it blank.","Ingresa una meta de agua mayor que cero y hasta "+limit+", o déjala vacía."));return;
+       }
+       values[id]=ml;continue;
+     }
      if(v!==""&&(!Number.isFinite(Number(v))||Number(v)<=0||Number(v)>100000)){
        calShowError(gt("Enter goals greater than zero and up to 100,000, or leave them blank.","Ingresa metas mayores que cero y hasta 100.000, o déjalas vacías."));return;
      }
@@ -9112,9 +9319,10 @@ document.getElementById("screen").addEventListener("submit",e=>{
    }))calBack();
  }
 });
-function calAddWater(amount){
+function calAddWater(amount,unit=drinkUnit()){
+ amount=drinkClampLimit(amount,20000);
  if(!Number.isFinite(amount)||amount<=0||amount>20000){
-   calShowError(gt("Enter a water amount greater than zero and up to 20,000 mL.","Ingresa una cantidad de agua mayor que cero y hasta 20.000 mL."));return;
+   calShowError(drinkError(unit));return;
  }
  if(calMutate(data=>calWritableDay(data).water.push(amount)))render(false);
 }
@@ -9147,7 +9355,7 @@ window.addEventListener("click",e=>{
    }
  }else if(a==="water")calAddWater(Number(v));
  else if(a==="undoWater"){if(calMutate(data=>calWritableDay(data).water.pop()))render(false);}
- else if(a==="customWater")calAddWater(Number(document.getElementById("calWaterCustom").value));
+ else if(a==="customWater"){const drinkU=document.getElementById("calWaterCustomUnit").value;calAddWater(drinkToML(document.getElementById("calWaterCustom").value,drinkU),drinkU);}
  else if(a==="copy"){
    const prev=calDay(addDays(calDate,-1)).foods;
    if(prev.length&&window.confirm(gt("Add a copy of the previous day's foods to this day? Existing entries will stay.","¿Agregar una copia de las comidas del día anterior a este día? Las entradas actuales se conservarán."))){
@@ -9224,10 +9432,28 @@ window.addEventListener("click",e=>{
 const calOldRefresh=guideRefreshLanguage;
 guideRefreshLanguage=function(){
  if(current==="caloriesFood"){calCollect();render(false);return;}
- if(current==="calories"){const y=window.scrollY;render(false);window.scrollTo(0,y);return;}
+ if(current==="calories"){
+   const y=window.scrollY,c=document.getElementById("calWaterCustom"),u=document.getElementById("calWaterCustomUnit");
+   const draft=c&&u?{value:c.value,unit:u.value}:null;
+   render(false);
+   if(draft&&draft.value!==""&&document.getElementById("calWaterCustom")){
+     document.getElementById("calWaterCustom").value=draft.value;
+     document.getElementById("calWaterCustomUnit").value=draft.unit;
+     drinkPreview("calWaterCustom");
+   }
+   window.scrollTo(0,y);return;
+ }
  if(current==="caloriesGoals"){
    const values=[...document.querySelectorAll("#calGoalsForm input")].map(i=>[i.id,i.value]);
-   render(false);values.forEach(([id,v])=>document.getElementById(id).value=v);return;
+   const oldGoal=document.getElementById("calWaterGoal"),oldUnit=document.getElementById("calWaterGoalUnit");
+   const goalState=oldGoal&&oldUnit?{unit:oldUnit.value,data:Object.assign({},oldGoal.dataset)}:null;
+   render(false);values.forEach(([id,v])=>document.getElementById(id).value=v);
+   if(goalState){
+     const el=document.getElementById("calWaterGoal"),sel=document.getElementById("calWaterGoalUnit");
+     Object.assign(el.dataset,goalState.data);sel.value=goalState.unit;el.placeholder=goalState.unit;
+     drinkPreview("calWaterGoal");
+   }
+   return;
  }
  calOldRefresh();
 };
@@ -11747,7 +11973,7 @@ function adLifestylePreview(){
  }
  const t=calTotal(todayStr()),goal=calData.goal;
  return adLabel("Lifestyle","heart")+'<h3>Nutrition</h3><p>'+esc(goal?(t.calories<=goal?adN(goal-t.calories,0)+" kcal left in today's goal":adN(t.calories-goal,0)+" kcal over today's goal"):adN(t.calories,0)+" kcal logged today")+'</p>'+
- '<p class="ad-small">'+esc(adN(t.water,0))+' mL water</p>'+adB("nutrition","Open Nutrition ↗","ad-text");
+ '<p class="ad-small drink-home-water" data-no-translate>'+esc(drinkText(t.water)+gt(" water"," de agua"))+'</p>'+adB("nutrition","Open Nutrition ↗","ad-text");
 }
 // The body map contains buttons, so use a noninteractive copy inside the Home card.
 function adMiniBodies(site){
@@ -12279,7 +12505,7 @@ function adAsk(q){
  }
  if(q==="nutrition"){
   title="Today's nutrition";const t=calTotal(todayStr());
-  body=gt("Recorded today: ","Registrado hoy: ")+adN(t.calories,0)+" kcal, "+gt("protein ","proteína ")+adN(t.protein,1)+" g, "+gt("carbohydrates ","carbohidratos ")+adN(t.carbs,1)+" g, "+gt("fat ","grasas ")+adN(t.fat,1)+" g, "+gt("water ","agua ")+adN(t.water,0)+" mL.";
+  body=gt("Recorded today: ","Registrado hoy: ")+adN(t.calories,0)+" kcal, "+gt("protein ","proteína ")+adN(t.protein,1)+" g, "+gt("carbohydrates ","carbohidratos ")+adN(t.carbs,1)+" g, "+gt("fat ","grasas ")+adN(t.fat,1)+" g, "+gt("water ","agua ")+drinkText(t.water)+".";
  }
  if(q==="vials"){
   title="Vial supply";const cs=adCompounds();
@@ -12572,7 +12798,7 @@ function adLifeForm(kind,extra={}){
   adShowForm(kind,"Log Weight",date+'<div class="ad-two">'+adNum("weight","Weight",bmiProfile?.weight||"")+adSelect("unit","Unit",["lb","kg"],unit)+'</div>'+note);
  }
  if(kind==="side")adShowForm(kind,"Log Side Effect",date+adField("name","What did you notice?","","text",'required maxlength="150"')+adSelect("severity","Severity",["Mild","Moderate","Severe"],"Mild")+adCompoundInput("",true)+note);
- if(kind==="water")adShowForm(kind,"Log Water",'<div class="ad-chips">'+[150,250,500,750].map(n=>adB("quickWater",n+" mL","ad-option",String(n))).join("")+'</div>'+adNum("water","Water (mL)","","true",'max="20000"'));
+ if(kind==="water")adShowForm(kind,"Log Water",'<div class="drink-ad" data-no-translate><p class="drink-today">'+esc(gt("Logged today: ","Registrado hoy: ")+drinkText(calTotal(todayStr()).water))+'</p>'+drinkSwitcher()+'<div class="ad-chips">'+drinkQuickAd()+'</div><div class="ad-two">'+adNum("water",gt("Custom amount","Otra cantidad"),"","true")+drinkAdUnitField()+'</div><p class="drink-preview" id="adPreview" aria-live="polite"></p></div>');
  if(kind==="note"){
   if(trackerBlocked.has("notes")){adToast("Your saved notes could not be read. They have been kept unchanged.");return;}
   const d=validDate(extra.date)?extra.date:todayStr();
@@ -12594,6 +12820,9 @@ function adLifeForm(kind,extra={}){
  adField("title","Title","","text",'required maxlength="120"')+adArea("text","Reference text","",50000),"Save reference");
 }
 function adRequire(v,msg="Complete the required fields."){if(v===undefined||v===null||String(v).trim()==="")throw Error(msg);return String(v).trim();}
+function drinkAdUnitField(){
+ return '<label class="ad-field" for="ad-f-drinkUnit"><span>'+gt("Unit","Unidad")+'</span>'+drinkUnitSelect("ad-f-drinkUnit",drinkUnit(),"drinkUnit")+'</label>';
+}
 function adPositive(v,msg="Enter a number greater than zero.",max=Infinity){
  if(String(v??"").trim()==="")throw Error(msg);
  const n=Number(v);if(!Number.isFinite(n)||n<=0||n>max)throw Error(msg);return n;
@@ -12663,7 +12892,7 @@ async function adSubmitForm(f){
    if(trackerProblems.has("notes")){notes=before;throw Error("Could not save this note on this device.");}
    adSaved(true,"Note saved.");return;
   }
-  if(kind==="water"){adAddWater(adPositive(v.water,"Enter a water amount from 1 to 20,000 mL.",20000));return;}
+  if(kind==="water"){const u=v.drinkUnit||drinkUnit(),ml=drinkClampLimit(drinkToML(v.water,u),20000);if(!Number.isFinite(ml)||ml<=0||ml>20000)throw Error(drinkError(u));adAddWater(ml);return;}
   if(kind==="startWorkout"){
    const name=adRequire(v.name,"Enter a workout name.");
    const ok=adWriteData(d=>{d.activeWorkout={name,started:Date.now(),restUntil:null};});
@@ -12734,9 +12963,9 @@ async function adSubmitForm(f){
  }
 }
 function adAddWater(n){
- if(n>20000){adToast("Enter a water amount up to 20,000 mL.");return;}
+ if(!Number.isFinite(n)||n<=0||n>20000){adToast(drinkError());return;}
  if(calMutate(data=>calWritableDay(data,todayStr()).water.push(n))){
-  adCloseSheet();adRefresh();adToast(adN(n,0)+" mL water logged.");
+  adCloseSheet();adRefresh();adToast(gt(drinkText(n)+" of water logged.",drinkText(n)+" de agua registrada."));
  }else adToast(calNotice||"Could not save water on this device.");
 }
 function adOpenLife(which){
