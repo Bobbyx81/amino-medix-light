@@ -1563,7 +1563,7 @@ body.ad-app #adRoot .ad-setup-decor{z-index:0;}
 </style>
 </head>
 <body>
-<div class="preview-banner" role="note"><small data-no-translate id="previewVersion" style="font-weight:700">Version 24 — Dec 31, 2026, 11:53 AM ET</small></div>
+<div class="preview-banner" role="note"><small data-no-translate id="previewVersion" style="font-weight:700">Version 25 — Dec 31, 2026, 2:29 PM ET</small></div>
 <main class="app">
   <div id="header"></div>
   <div id="screen" class="screen"></div>
@@ -2111,7 +2111,7 @@ function renderCalendar() {
   h+='<div class="day-detail" id="dayDetail"><h2 style="font-size:18px">'+esc(longDate(selected))+'</h2>';
   info.restarts.forEach(r=>{
     const next=runs.find(x=>x.id===r.nextId);
-    h+='<div class="item restart"><div class="copy"><strong>Start back · '+esc(r.peptide)+'</strong><small>The next cycle begins on this date.'+(next&&next.first?' First recorded entry: '+esc(shortDate(next.first))+'.':'')+'</small></div></div>';
+    h+='<div class="item restart"><div class="copy"><strong>Start back · '+esc(r.peptide)+'</strong><small>The next cycle begins on this date.'+(r.nextDose?gt(" Starting dose: "," Dosis inicial: ")+esc(r.nextDose)+". ":"")+(next&&next.first?' First recorded entry: '+esc(shortDate(next.first))+'.':'')+'</small></div></div>';
   });
   info.entries.forEach(e=>{
     h+='<div class="item"><i class="dot" style="background:'+colorFor(e.peptide)+'"></i><div class="copy"><strong>'+esc(e.peptide)+(e.dose?' · '+esc(e.dose):'')+'</strong><small>'+(e.weeklyPlan?'Weekly plan for '+esc(shortDate(e.weekStart))+' – '+esc(shortDate(e.weekEnd))+' · '+esc(e.weeklyFrequency)+' · days not specified':(e.cycle===2?'Next cycle':'Recorded entry'))+(e.writtenRange?'<br>As written: '+esc(e.writtenRange):'')+(e.preparation?'<br>Preparation: '+esc(e.preparation).replace(/\n/g,'<br>'):'')+(e.next?' · Reminder '+esc(timeText(e.next.split("T")[1])):'')+'</small></div><button data-action="removeEntry" data-value="'+esc(e.id)+'" aria-label="Remove '+esc(e.peptide)+'">Remove</button></div>';
@@ -2244,7 +2244,7 @@ function screenHTML() {
       '<p class="footer-note">Unit conversion only. This does not recommend a dose.</p>';
   } else if(current==="peptide") {
     h=(returnToReview?question("Which peptide?","Enter the name you want to use in your personal log."):
-      question("Add a schedule","Add a photo of your protocol, or type the schedule yourself.")+
+      question("Add a schedule","Add a photo of your protocol, or type the schedule yourself. Enter your dose, frequency, weeks on, time off, and reminder time once.")+
       '<div class="schedule-photo-option"><strong>Add a photo of your protocol</strong>'+
       '<p>Fill in the schedule, week ranges, and time off from a photo. You can check and correct everything before saving.</p>'+
       '<div class="schedule-photo-buttons">'+
@@ -2280,7 +2280,7 @@ function screenHTML() {
       '<label class="first">Time off unit</label><div class="pills"><button type="button" data-action="offUnit" data-value="weeks" class="'+(months?'':'on')+'" aria-pressed="'+(!months)+'">Weeks</button><button type="button" data-action="offUnit" data-value="months" class="'+(months?'on':'')+'" aria-pressed="'+months+'">Months</button></div>'+
       '<div style="height:12px"></div>'+
       pills("off",months?["0","1","2","3"]:["0","1","2","4"],v=>schedule.off===v,v=>v==="0"?"None":v+" "+unit+(v==="1"?"":"s"))+
-      '<label for="offInput">Number of '+unit+'s off</label><input class="field" id="offInput" type="number" inputmode="numeric" min="0" step="1" placeholder="Enter '+unit+'s off, or 0" data-field="off" value="'+esc(schedule.off)+'"><div id="durationReadout" class="speech-preview">'+durationReadout()+'</div>';
+      '<label for="offInput">Number of '+unit+'s off</label><input class="field" id="offInput" type="number" inputmode="numeric" min="0" step="1" placeholder="Enter '+unit+'s off, or 0" data-field="off" value="'+esc(schedule.off)+'"><div id="durationReadout" class="speech-preview">'+durationReadout()+'</div>'+v25NextDoseHTML("nextDoseInput");
   } else if(current==="time") {
     h=question("Would you like a reminder?","Optional. Choose a time for each recorded date, or skip this step.")+
       '<label class="first" for="timeInput">Reminder time</label><input class="field" id="timeInput" type="time" data-field="time" value="'+esc(schedule.time)+'" />'+
@@ -2300,6 +2300,7 @@ function screenHTML() {
       reviewRow("Start date",shortDate(s.start),"start")+
       reviewRow("How often",frequencyText(s),"frequency");
     if(s.frequency!=="once") h+=reviewRow("Weeks to run",weekText(s.weeks),"weeks")+reviewRow(s.offUnit==="months"?"Months off":"Weeks off",offDescription(s),"off");
+    if(info.restart&&String(s.nextDose||"").trim())h+=reviewRow(gt("Next cycle starting dose","Dosis inicial del próximo ciclo"),String(s.nextDose).trim(),"off");
     h+=reviewRow("Reminder",timeText(s.time),"time")+'</div>';
     h+='<p class="note explain">'+info.dates.length+' '+(info.dates.length===1?'entry':'entries')+' in '+(s.frequency==="once"?'this record':'the first run')+'.';
     if(info.dates[0]&&info.dates[0]!==s.start) h+=' First recorded entry: '+esc(shortDate(info.dates[0]))+'.';
@@ -2307,12 +2308,13 @@ function screenHTML() {
     const conflicts=info.dates.concat(info.nextDates).filter(d=>entries.some(e=>e.date===d&&e.peptide.toLowerCase()===s.peptide.toLowerCase())).length;
     if(conflicts) h+=' '+conflicts+' overlapping '+(conflicts===1?'entry':'entries')+' for this peptide already exist and will be kept unchanged.';
     h+='</p>';
+    if(info.restart&&String(s.nextDose||"").trim())h+='<p class="note">'+esc(gt("The next cycle uses ","El próximo ciclo usa ")+String(s.nextDose).trim()+".")+'</p>';
     if(s.rangeMode) {
       h+='<h3 class="subhead">Week ranges as written</h3>';
       scheduleRanges(s).forEach(r=>{
         h+='<div class="item"><div class="copy"><strong>'+esc(r.written)+'</strong><small>'+esc(shortDate(addDays(s.start,(r.from-1)*7)))+' – '+esc(shortDate(addDays(s.start,r.to*7-1)))+'</small></div></div>';
       });
-      if(info.restart)h+='<p class="note">The next cycle repeats these same week ranges.</p>';
+      if(info.restart)h+='<p class="note">'+(String(s.nextDose||"").trim()?esc(gt("The next cycle uses the starting dose you entered: ","El próximo ciclo usa la dosis inicial que ingresaste: ")+String(s.nextDose).trim()+"."):'The next cycle repeats these same week ranges.')+'</p>';
     }
     if(s.offUnit==="months"&&Number(s.off)>0) {
       h+='<p class="note">'+(s.offWritten?'As written: '+esc(s.offWritten)+'. ':'')+'The start-back date is '+esc(offDescription(s))+' after the end date, using the calendar month.</p>';
@@ -2517,8 +2519,9 @@ function saveSchedule() {
       existing.add(k);
       const week=Math.floor(daysBetween(day,day)===0?daysBetween(cycleStart,day)/7:0)+1;
       const range=ranges.find(r=>week>=r.from&&week<=r.to);
-      const entry={id:++serial,runId,cycle,date:day,peptide:s.peptide,dose:range?range.dose:s.dose,next:s.time?day+"T"+s.time:""};
-      if(range)entry.writtenRange=range.written;
+      const restartDose=cycle===2&&String(s.nextDose||"").trim();
+      const entry={id:++serial,runId,cycle,date:day,peptide:s.peptide,dose:restartDose||(range?range.dose:s.dose),next:s.time?day+"T"+s.time:""};
+      if(range&&!restartDose)entry.writtenRange=range.written;
       if(s.frequency==="weeklyCount") {
         entry.weeklyPlan=true;
         entry.weeklyFrequency=s.weeklyFrequency;
@@ -2531,11 +2534,13 @@ function saveSchedule() {
     });
   }
   const run={id,nextId,peptide:s.peptide,start:s.start,end:info.end,weeks:once?0:Number(s.weeks),off:once?0:Number(s.off),restart:info.restart,schedule:s.frequency,cycle:1,first:info.dates[0]||""};
+  if(info.restart&&String(s.nextDose||"").trim())run.nextDose=String(s.nextDose).trim();
+  if(info.restart)run.offUnit=s.offUnit||"weeks";
   addEntries(info.dates,id,1);
   runs.push(run);
   if(info.restart) {
     addEntries(info.nextDates,nextId,2);
-    runs.push({id:nextId,peptide:s.peptide,start:info.restart,end:info.nextEnd,weeks:Number(s.weeks),off:0,restart:"",schedule:s.frequency,cycle:2,first:info.nextDates[0]||""});
+    runs.push({id:nextId,peptide:s.peptide,start:info.restart,end:info.nextEnd,weeks:Number(s.weeks),off:0,restart:"",schedule:s.frequency,cycle:2,first:info.nextDates[0]||"",...(String(s.nextDose||"").trim()?{startingDose:String(s.nextDose).trim()}:{} )});
   }
   if(!once) routines[key]={peptide:s.peptide,frequency:s.frequency,schedule:s.frequency,weeks:s.weeks,off:s.off,offUnit:s.offUnit||"weeks",weeklyFrequency:s.weeklyFrequency||"",weeklyCount:s.weeklyCount||0,days:s.days.slice()};
   trackerPersist("entries","runs","routines");
@@ -2758,6 +2763,7 @@ document.querySelector("main").addEventListener("click",function(event) {
       const t=noteText.trim();
       if(t) notes[noteDay]=t; else delete notes[noteDay];
       trackerPersist("notes");
+      if(!trackerProblems.has("notes"))v25.finish("notes");
       setDate(noteDay); calendarRun=null;
       calendarMessage=t?"Note saved.":"Note cleared.";
       flow="calendar";
@@ -2791,6 +2797,7 @@ document.querySelector("main").addEventListener("click",function(event) {
       const err=validateStep("name");
       if(err){showError(err);break;}
       userName=draftName.trim();
+      v25.finish("name");
       const previous=history.pop();
       if(previous&&previous.current==="reminders") {
         restore(previous); speechStatus="Name saved."; render(true);
@@ -3779,7 +3786,7 @@ function photoFieldsHTML() {
     photoField("weeks","Weeks to run","number","Enter weeks")+
     photoField("off",schedule.offUnit==="months"?"Months off after this run":"Weeks off after this run","number","Enter time off, or 0")+
     '<label for="photo-offUnit">Time off unit</label><select class="field" id="photo-offUnit" data-photo-field="offUnit"><option value="weeks"'+(schedule.offUnit!=="months"?' selected':'')+'>Weeks</option><option value="months"'+(schedule.offUnit==="months"?' selected':'')+'>Months</option></select>'+
-    '</div>';
+    v25NextDoseHTML("photo-nextDose")+'</div>';
   if(schedule.preparation!==undefined) {
     h+='<div class="photo-field"><label for="photo-preparation">Preparation notes</label><textarea class="field" id="photo-preparation" data-photo-field="preparation">'+esc(schedule.preparation)+'</textarea></div>';
   }
@@ -3840,7 +3847,7 @@ function resetPhotoForNewImage() {
 }
 
 
-const PREVIEW_VERSION = "Version 24 — Dec 31, 2026, 11:53 AM ET";
+const PREVIEW_VERSION = "Version 25 — Dec 31, 2026, 2:29 PM ET";
 const SAVED_PROTOCOLS_KEY = "amino-medix-light-guided-preview-v2.saved-protocols";
 let savedProtocols = [];
 let savedStoragePersistent = true;
@@ -3851,7 +3858,8 @@ function loadSavedProtocols() {
     if(raw) {
       const data=JSON.parse(raw);
       if(Array.isArray(data)) savedProtocols=data.filter(p=>p&&typeof p.id==="string"&&typeof p.name==="string"&&
-        [p.dose,p.strength,p.water,p.units].every(n=>typeof n==="number"&&Number.isFinite(n)&&n>0));
+        (p.manual===true?(typeof p.dose==="number"&&Number.isFinite(p.dose)&&p.dose>0&&["mg","mcg","mL","units","IU"].includes(p.doseUnit)):
+        [p.dose,p.strength,p.water,p.units].every(n=>typeof n==="number"&&Number.isFinite(n)&&n>0)));
     }
   } catch(e) { savedStoragePersistent=false; }
 }
@@ -3870,9 +3878,11 @@ function syringeSvg(units) {
   return drawSyringeMarkup(units,temp);
 }
 function savedMass(p,key) {
+  if(p.manual===true&&key==="dose")return p.dose+" "+p.doseUnit;
   return p[key]+" "+massUnit(p[key+"Unit"]);
 }
 function savedUnitsDose(p) {
+  if(p.manual===true)return savedMass(p,"dose");
   return p.units.toFixed(1)+" units ("+savedMass(p,"dose")+")";
 }
 function saveCalculatorResult() {
@@ -4015,14 +4025,28 @@ function savedDoseOptions(target) {
   if(target==="phase")selectedId=schedule.phaseDraft&&schedule.phaseDraft.savedId||"";
   if(target==="photo")selectedId=schedule.doseSaved||"";
   return '<div class="saved-dose"><label class="first">Saved protocols</label><div class="saved-dose-list">'+
-    list.map(p=>'<button type="button" class="choice saved-dose-choice'+(selectedId===p.id?' on':'')+'" data-action="useSavedDose" data-target="'+target+'" data-value="'+esc(p.id)+'" aria-pressed="'+Boolean(selectedId===p.id)+'"><span class="copy">'+esc(p.name)+' · '+esc(p.units.toFixed(1))+' units · '+esc(savedMass(p,"dose"))+'<small>'+esc(savedMass(p,"dose"))+' · '+esc(savedMass(p,"strength"))+' vial with '+esc(p.water)+' mL</small></span><span class="arrow" aria-hidden="true">›</span></button>').join("")+
+    list.map(p=>'<button type="button" class="choice saved-dose-choice'+(selectedId===p.id?' on':'')+'" data-action="useSavedDose" data-target="'+target+'" data-value="'+esc(p.id)+'" aria-pressed="'+Boolean(selectedId===p.id)+'"><span class="copy">'+esc(p.name)+' · '+(p.manual?'':esc(p.units.toFixed(1))+' units · ')+esc(savedMass(p,"dose"))+'<small>'+(p.manual?esc([gt("My reference protocol","Mi protocolo de referencia"),v25ManualDetails(p)].filter(Boolean).join(" · ")):esc(savedMass(p,"dose"))+' · '+esc(savedMass(p,"strength"))+' vial with '+esc(p.water)+' mL')+'</small></span><span class="arrow" aria-hidden="true">›</span></button>').join("")+
     '</div><button type="button" class="secondary" data-action="manualDose" data-target="'+target+'">Enter dose manually</button></div>';
 }
 
 function savedProtocolHTML() {
-  let h=question("Saved protocols","Calculator results saved only in this browser.");
-  if(!savedProtocols.length)h+='<p class="note">No saved protocols yet. Calculate syringe units to save your first one.</p>';
+  let h=question("Saved protocols",gt("Your reference protocols and calculator results, saved only in this browser.","Tus protocolos de referencia y cálculos, guardados solo en este navegador."));
+  h+='<button type="button" class="primary v25-saved-new" data-v25-proto="new" data-no-translate>'+esc(gt("+ Write my own reference protocol","+ Escribir mi propio protocolo de referencia"))+'</button>';
+  if(!savedProtocols.length)h+='<p class="note" data-no-translate>'+esc(gt("No saved protocols yet. Write your own reference protocol or save a calculator result.","Aún no hay protocolos guardados. Escribe tu propio protocolo de referencia o guarda un cálculo."))+'</p>';
   savedProtocols.forEach(p=>{
+    if(p.manual===true){
+      h+='<article class="saved-protocol" data-saved-id="'+esc(p.id)+'" data-no-translate><h3>'+esc(p.name)+'</h3>'+
+       '<p class="note">'+esc(gt("My reference protocol","Mi protocolo de referencia"))+'</p>'+
+       '<div class="saved-units">'+esc(savedMass(p,"dose"))+'</div>'+
+       (p.compound?'<div class="result-line"><span>'+esc(gt("COMPOUND","COMPUESTO"))+'</span><strong>'+esc(p.compound)+'</strong></div>':'')+
+       (v25ManualDetails(p)?'<p class="note">'+esc(v25ManualDetails(p))+'</p>':'')+
+       (p.nextDose?'<div class="result-line"><span>'+esc(gt("NEXT CYCLE DOSE","DOSIS DEL PRÓXIMO CICLO"))+'</span><strong>'+esc(p.nextDose)+'</strong></div>':'')+
+       (p.time?'<div class="result-line"><span>'+esc(gt("REMINDER","RECORDATORIO"))+'</span><strong>'+esc(timeText(p.time))+'</strong></div>':'')+
+       (p.notes?'<p class="v25-manual-notes">'+esc(p.notes)+'</p>':'')+
+       '<button type="button" class="secondary" data-v25-proto="edit" data-v25-value="'+esc(p.id)+'">'+esc(gt("Edit","Editar"))+'</button>'+
+       '<button type="button" class="text-button" data-action="removeSaved" data-value="'+esc(p.id)+'">'+esc(gt("Remove","Eliminar"))+'</button></article>';
+      return;
+    }
     h+='<article class="saved-protocol" data-saved-id="'+esc(p.id)+'"><h3>'+esc(p.name)+'</h3>'+
       '<div class="saved-units">'+esc(p.units.toFixed(1))+' units</div>'+
       '<div class="syringe-wrap"><svg class="saved-syringe" viewBox="0 0 720 190" role="img" aria-label="'+esc(p.name)+' syringe: '+esc(p.units.toFixed(1))+' units">'+syringeSvg(p.units)+'</svg></div>'+
@@ -4194,6 +4218,7 @@ function v2Action(a,v,btn) {
         schedule.dose=savedUnitsDose(p);
         schedule.doseSaved=p.id;
         schedule.doseEntry="saved";
+        if(p.manual===true)v25ApplyManual(p,target);
       }
       render();
       const input=document.getElementById(target==="phase"?"phaseDose":target==="photo"?"photo-dose":"recordDoseInput");
@@ -9295,7 +9320,7 @@ document.getElementById("screen").addEventListener("submit",e=>{
    if(calMutate(data=>{
      const day=calWritableDay(data,date),i=day.foods.findIndex(x=>x.id===f.id);
      if(i>=0)day.foods[i]=f;else day.foods.push(f);
-   })){calDate=date;calBack();}
+   })){calDate=date;v25.finish("food");calBack();}
  }else{
    const ids=["calGoal",...calMacros.map(m=>"calGoal-"+m[0]),"calWaterGoal"],values={};
    for(const id of ids){
@@ -9316,7 +9341,7 @@ document.getElementById("screen").addEventListener("submit",e=>{
    if(calMutate(data=>{
      data.goal=values.calGoal;data.waterGoal=values.calWaterGoal;
      calMacros.forEach(m=>data.macros[m[0]]=values["calGoal-"+m[0]]);
-   }))calBack();
+   })){v25.finish("goals");calBack();}
  }
 });
 function calAddWater(amount,unit=drinkUnit()){
@@ -9351,7 +9376,7 @@ window.addEventListener("click",e=>{
  }else if(a==="delete"){
    if(calFoodDraft&&window.confirm(gt("Delete this food entry?","¿Eliminar esta entrada de comida?"))){
      const d=calFoodDraft;
-     if(calMutate(data=>{const day=calWritableDay(data,d.date);day.foods=day.foods.filter(f=>f.id!==d.id);}))calBack();
+     if(calMutate(data=>{const day=calWritableDay(data,d.date);day.foods=day.foods.filter(f=>f.id!==d.id);})){v25.finish("food");calBack();}
    }
  }else if(a==="water")calAddWater(Number(v));
  else if(a==="undoWater"){if(calMutate(data=>calWritableDay(data).water.pop()))render(false);}
@@ -11699,7 +11724,7 @@ function adCompounds(){
   if(!map.has(k))map.set(k,{name:String(name).trim(),key:k,color:"#8b5cf6",administration:"Injectable",total:null,unit:"mg",dose:"",doseUnit:"mg",notes:"",water:null,reconstituted:"",stored:false});
  };
  runs.forEach(r=>add(r.peptide));entries.forEach(e=>add(e.peptide));Object.values(routines).forEach(r=>add(r.peptide));
- adData.logs.forEach(l=>add(l.compound));savedProtocols.forEach(p=>add(p.name));
+ adData.logs.forEach(l=>add(l.compound));savedProtocols.forEach(p=>add(p.manual?(p.compound||p.name):p.name));
  for(const c of adData.compounds){
   if(typeof c.name!=="string")continue;
   add(c.name);
@@ -11711,7 +11736,7 @@ function adCompounds(){
    const e=es.find(x=>x.date>=todayStr())||es[es.length-1];
    if(e&&e.dose)c.displayDose=String(e.dose);
    else{
-    const p=savedProtocols.find(p=>adKey(p.name)===c.key);
+    const p=savedProtocols.find(p=>adKey(p.manual?(p.compound||p.name):p.name)===c.key);
     if(p)c.displayDose=savedMass(p,"dose");
    }
   }
@@ -12005,6 +12030,8 @@ function adRunCard(r){
  '<span>Frequency</span><b>'+esc(adFrequency(r))+'</b>'+
  (Number(r.off)>0?'<span>Time off</span><b>'+esc(r.off+" "+((routines[adKey(r.peptide)]||{}).offUnit||"weeks"))+'</b>':'')+
  (r.restart?'<span>Restart</span><b>'+esc(compactDate(r.restart))+'</b>':'')+
+ (r.nextDose?'<span>'+esc(gt("Next cycle dose","Dosis del próximo ciclo"))+'</span><b data-no-translate>'+esc(r.nextDose)+'</b>':'')+
+ (r.startingDose?'<span>'+esc(gt("Starting dose","Dosis inicial"))+'</span><b data-no-translate>'+esc(r.startingDose)+'</b>':'')+
  '</div>'+adB("calendar","Open in calendar","ad-text",r.start)+'</div>';
 }
 function adTrack(){
@@ -12015,7 +12042,7 @@ function adTrack(){
  '<div class="ad-card ad-empty-card">'+adVial("#b9d9eb",0)+'<h3>No compounds yet</h3><p>Add a compound and enter your own schedule to start tracking.</p>'+adB("addCompound","Add Compound","ad-secondary")+'</div>';
  h+='<div class="ad-segment">'+[["week","Schedule"],["month","Month"],["cycle","Cycle"]].map(x=>adB("trackMode",x[1],adTrackMode===x[0]?"on":"",x[0],'aria-pressed="'+(adTrackMode===x[0])+'"')).join("")+'</div>';
  if(adTrackMode==="cycle"){
-  h+='<div class="ad-card">'+(runs.length?runs.slice().reverse().map(adRunCard).join(""):'<p class="ad-empty">No cycles scheduled yet.</p>')+adB("addCycle","+ Add Cycle","ad-primary")+'</div>';
+  h+='<div class="ad-card">'+(runs.length?runs.slice().reverse().map(adRunCard).join(""):'<p class="ad-empty">No cycles scheduled yet.</p>')+adB("addSchedule","+ Add Schedule","ad-primary")+'</div>';
  }else{
   h+='<div class="ad-card ad-calendar">';
   if(adTrackMode==="week"){
@@ -12065,6 +12092,7 @@ function adTrack(){
  ["calculator","Dose and syringe calculator","","calc","Reconstitution and unit conversion"],
  ["quickCalc","One-page syringe calculator","","calc","Choose amounts and see syringe units immediately"],
  ["saved","Saved protocols","","note",savedProtocols.length+" saved calculations"],
+ ["v25Manual","Write my own reference protocol","","note","Save your own dose and protocol details"],
  ["research","Research Reference","","book","Your protocol photos and PDFs"]
  ]);
  return h+adNote();
@@ -12384,6 +12412,7 @@ function adResearch(){
  '<label class="ad-primary ad-file-button" for="adResearchFiles">'+adI("plus")+'<span>Add research documents</span></label>'+
  '<input type="file" id="adResearchFiles" accept=".pdf,.txt,.md,.png,.jpg,.jpeg,.webp,.gif,.heic,.docx,application/pdf,image/*,text/plain" multiple class="ad-file-input">'+
  adB("researchWrite","Write a reference note","ad-secondary")+
+ adB("v25Manual",gt("Write my own reference protocol","Escribir mi propio protocolo de referencia"),"ad-secondary")+
  '<p class="ad-small ad-muted">PDF, images, text files, or Word documents. Up to 25 MB per file.</p></div>';
  h+=adField("researchSearch","Search references",adResearchQuery,"search",'data-search="research" placeholder="Search sheets and references"');
  h+='<div id="adResearchList">'+adResearchList()+'</div>';
@@ -12550,12 +12579,13 @@ function adPlus(){
  const tile=(a,l,ic,v="")=>adB(a,adI(ic)+'<span>'+esc(l)+'</span>',"ad-plus-tile",v);
  adSheet("plus","Add",'<div class="ad-plus-grid">'+
  tile("logDose","Log Dose","syringe")+tile("addCompound","Add Compound","lab")+
- tile("addCycle","Add Cycle","cycle")+tile("addSchedule","Add Schedule","calendar")+
+ tile("addSchedule","Add Schedule","calendar")+
  tile("food","Log Food","food")+tile("water","Log Water","drop")+
  tile("weight","Log Weight","scale")+tile("side","Log Side Effect","alert")+
  tile("sleep","Log Sleep","moon")+tile("workout","Log Workout","dumbbell")+
  tile("steps","Log Steps","bolt")+tile("noteFor","Add Note","note",todayStr())+
  '</div>'+adLinks([
+ ["v25Manual","Write my own reference protocol","","note"],
  ["photo","Scan a protocol","","scan"],
  ["calculator","Dose and syringe calculator","","calc"],
  ["labs","Lab results","","lab"]
@@ -12598,20 +12628,20 @@ function adCompoundForm(name=""){
 function adSavedDosePicker(target){
  if(typeof savedProtocols==="undefined"||!savedProtocols.length)return '<p class="ad-small ad-muted ad-saved-none">'+esc(gt("No saved calculator results yet. Use the dose and syringe calculator to save one, then choose it here.","Aún no hay resultados guardados de la calculadora. Usa la calculadora de dosis y jeringa para guardar uno y luego elígelo aquí."))+'</p>';
  return '<div class="ad-saved-dose" data-ad-saved-box="'+target+'"><span class="ad-saved-title">'+esc(gt("Saved protocols","Protocolos guardados"))+'</span><div class="ad-saved-list">'+
-  savedProtocols.map(p=>'<button type="button" class="ad-saved-choice" data-ad="adUseSavedDose" data-ad-value="'+esc(p.id)+'" data-ad-target="'+target+'" aria-pressed="false"><span><strong data-no-translate>'+esc(p.name)+' · '+esc(p.units.toFixed(1))+' units · '+esc(savedMass(p,"dose"))+'</strong><small>'+esc(savedMass(p,"dose"))+' · '+esc(savedMass(p,"strength"))+' <span data-no-translate>'+esc(gt("vial with","vial con"))+'</span> '+esc(p.water)+' mL</small></span><span class="ad-saved-check" aria-hidden="true"></span></button>').join("")+
+  savedProtocols.map(p=>'<button type="button" class="ad-saved-choice" data-ad="adUseSavedDose" data-ad-value="'+esc(p.id)+'" data-ad-target="'+target+'" aria-pressed="false"><span><strong data-no-translate>'+esc(p.name)+' · '+(p.manual?'':esc(p.units.toFixed(1))+' units · ')+esc(savedMass(p,"dose"))+'</strong><small>'+(p.manual?'<span data-no-translate>'+esc([gt("My reference protocol","Mi protocolo de referencia"),v25ManualDetails(p)].filter(Boolean).join(" · "))+'</span>':esc(savedMass(p,"dose"))+' · '+esc(savedMass(p,"strength"))+' <span data-no-translate>'+esc(gt("vial with","vial con"))+'</span> '+esc(p.water)+' mL')+'</small></span><span class="ad-saved-check" aria-hidden="true"></span></button>').join("")+
   '</div><button type="button" class="ad-saved-manual" data-ad="adManualDose" data-ad-target="'+target+'">'+esc(gt("Enter dose manually","Ingresar la dosis manualmente"))+'</button><p class="ad-saved-picked" data-ad-saved-picked hidden></p><input type="hidden" name="savedDose" value=""></div>';
 }
 function adApplySavedDose(id,target){
  const p=savedProtocols.find(x=>x.id===id);if(!p)return;
  const f=document.querySelector('#adOverlay [data-ad-form="'+(target==="cycle"?"cycle":"dose")+'"]');
  if(!f||!f.elements.amount)return;
- const unit=massUnit(p.doseUnit);
+ const unit=p.manual?p.doseUnit:massUnit(p.doseUnit);
  f.elements.amount.value=String(p.dose);
  if(f.elements.unit&&adUnits.includes(unit))f.elements.unit.value=unit;
  if(f.elements.savedDose)f.elements.savedDose.value=p.id;
  f.querySelectorAll(".ad-saved-choice").forEach(b=>{const on=b.dataset.adValue===p.id;b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));const c=b.querySelector(".ad-saved-check");if(c)c.textContent=on?"✓":"";});
  const note=f.querySelector("[data-ad-saved-picked]");
- if(note){note.hidden=false;note.textContent=gt("Using saved calculation: ","Usando el cálculo guardado: ")+p.name+" · "+savedUnitsDose(p)+" · "+savedMass(p,"strength")+" "+gt("vial with","vial con")+" "+p.water+" mL";}
+ if(note){note.hidden=false;note.textContent=p.manual?gt("Using my reference protocol: ","Usando mi protocolo de referencia: ")+p.name+" · "+savedUnitsDose(p):gt("Using saved calculation: ","Usando el cálculo guardado: ")+p.name+" · "+savedUnitsDose(p)+" · "+savedMass(p,"strength")+" "+gt("vial with","vial con")+" "+p.water+" mL";}
 }
 function adClearSavedDose(target,focus){
  const f=document.querySelector('#adOverlay [data-ad-form="'+(target==="cycle"?"cycle":"dose")+'"]');
@@ -12626,7 +12656,7 @@ function adSavedDoseFor(v){
  if(!v.savedDose||typeof savedProtocols==="undefined")return null;
  const p=savedProtocols.find(x=>x.id===v.savedDose);
  if(!p)return null;
- if(Number(v.amount)!==Number(p.dose)||v.unit!==massUnit(p.doseUnit))return null;
+ if(Number(v.amount)!==Number(p.dose)||v.unit!==(p.manual?p.doseUnit:massUnit(p.doseUnit)))return null;
  return p;
 }
 function adDoseForm(opts={}){
@@ -12841,6 +12871,7 @@ async function adSubmitForm(f){
  const error=f.querySelector("[data-ad-error]");
  if(error)error.textContent="";
  try{
+  if(kind==="manualProtocol"){v25SaveManual(f);return;}
   if(kind==="calc"){adUpdateCalc();return;}
   if(kind==="cycle"){adSaveCycle(v,f);return;}
   if(kind==="compound"){
@@ -13120,7 +13151,7 @@ function adAction(a,v,button){
  case "adSaveQuickCalc":adSaveQuickCalc();return;
  case "addScheduleFor":adGoLegacy("schedule",v||(adView==="compound"?adCompound:""));return;
  case "legacyScheduleFor":adGoLegacy("schedule",v);return;
- case "addCycle":adCycleForm(v);return;
+ case "addCycle":adGoLegacy("schedule",v||"");return;
  case "researchWrite":adLifeForm("research");return;
  case "researchView":adResearchView(v,false);return;
  case "builtinSheet":{const p=Number(v);if(p>=1&&p<=17){adBuiltinPage=p;adOpen("researchSheet");}return;}
@@ -13362,7 +13393,7 @@ guidePhrase=function(){
 };
 
 
-const adSpanish={"Built in":"Incluido","Research reference sheets":"Hojas de referencia de investigación","40 catalog names / 52 configurations / U.S. regulatory context":"40 nombres del catálogo / 52 configuraciones / contexto regulatorio de EE. UU.","Education on what each peptide or compound is, with the sheet's own evidence and status notes. These sheets have no dosage protocol. Research topics describe what scientists studied, not proven benefits of a catalog product.":"Educación sobre qué es cada péptido o compuesto, con las notas de evidencia y estado de la propia hoja. Estas hojas no tienen protocolo de dosis. Los temas de investigación describen lo que los científicos estudiaron, no beneficios comprobados de un producto del catálogo.","Open the index sheet":"Abrir la hoja de índice","Open original PDF":"Abrir PDF original","Download PDF":"Descargar PDF","Included with AminoDiary. The sheets are in English.":"Incluido con AminoDiary. Las hojas están en inglés.","Your saved research documents":"Tus documentos de investigación guardados","No sheet names match this search.":"Ningún nombre de las hojas coincide con esta búsqueda.","Search sheets and references":"Buscar hojas y referencias","‹ Previous":"‹ Anterior","Next ›":"Siguiente ›","← Research Reference":"← Referencia de investigación","Metabolic signaling":"Señalización metabólica","Cellular energy":"Energía celular","Mitochondria & antioxidants":"Mitocondrias y antioxidantes","Cellular aging":"Envejecimiento celular","Growth hormone signaling":"Señalización de la hormona del crecimiento","Growth hormone release":"Liberación de la hormona del crecimiento","Ghrelin & growth factors":"Ghrelina y factores de crecimiento","Tissue & inflammation research":"Investigación de tejidos e inflamación","Research blends":"Mezclas de investigación","Skin & hair research":"Investigación de piel y cabello","Pigmentation":"Pigmentación","Reproductive signaling":"Señalización reproductiva","Immune & vascular signaling":"Señalización inmunitaria y vascular","Neuroscience":"Neurociencia","Mood & sleep research":"Investigación del estado de ánimo y el sueño","Laboratory supply":"Suministro de laboratorio","matching name":"nombre coincidente","matching names":"nombres coincidentes",
+const adSpanish={"Write my own reference protocol":"Escribir mi propio protocolo de referencia","Save your own dose and protocol details":"Guarda tu propia dosis y los detalles de tu protocolo","Add a photo of your protocol, or type the schedule yourself. Enter your dose, frequency, weeks on, time off, and reminder time once.":"Agrega una foto de tu protocolo o escribe el horario. Ingresa tu dosis, frecuencia, semanas de ciclo, descanso y hora del recordatorio una sola vez.","Built in":"Incluido","Research reference sheets":"Hojas de referencia de investigación","40 catalog names / 52 configurations / U.S. regulatory context":"40 nombres del catálogo / 52 configuraciones / contexto regulatorio de EE. UU.","Education on what each peptide or compound is, with the sheet's own evidence and status notes. These sheets have no dosage protocol. Research topics describe what scientists studied, not proven benefits of a catalog product.":"Educación sobre qué es cada péptido o compuesto, con las notas de evidencia y estado de la propia hoja. Estas hojas no tienen protocolo de dosis. Los temas de investigación describen lo que los científicos estudiaron, no beneficios comprobados de un producto del catálogo.","Open the index sheet":"Abrir la hoja de índice","Open original PDF":"Abrir PDF original","Download PDF":"Descargar PDF","Included with AminoDiary. The sheets are in English.":"Incluido con AminoDiary. Las hojas están en inglés.","Your saved research documents":"Tus documentos de investigación guardados","No sheet names match this search.":"Ningún nombre de las hojas coincide con esta búsqueda.","Search sheets and references":"Buscar hojas y referencias","‹ Previous":"‹ Anterior","Next ›":"Siguiente ›","← Research Reference":"← Referencia de investigación","Metabolic signaling":"Señalización metabólica","Cellular energy":"Energía celular","Mitochondria & antioxidants":"Mitocondrias y antioxidantes","Cellular aging":"Envejecimiento celular","Growth hormone signaling":"Señalización de la hormona del crecimiento","Growth hormone release":"Liberación de la hormona del crecimiento","Ghrelin & growth factors":"Ghrelina y factores de crecimiento","Tissue & inflammation research":"Investigación de tejidos e inflamación","Research blends":"Mezclas de investigación","Skin & hair research":"Investigación de piel y cabello","Pigmentation":"Pigmentación","Reproductive signaling":"Señalización reproductiva","Immune & vascular signaling":"Señalización inmunitaria y vascular","Neuroscience":"Neurociencia","Mood & sleep research":"Investigación del estado de ánimo y el sueño","Laboratory supply":"Suministro de laboratorio","matching name":"nombre coincidente","matching names":"nombres coincidentes",
 "Let's get started":"Comencemos",
 "Welcome to your personal diary.":"Bienvenido a tu diario personal.",
 "Keep your schedule, calculations, nutrition, and personal records together in one place.":"Mantén tu horario, tus cálculos, tu nutrición y tus registros personales en un solo lugar.",
@@ -13615,6 +13646,1530 @@ window.addEventListener("click",e=>{
  adToast(guidePrefs.enabled?gt("Read aloud is on.","La lectura en voz alta está activada."):gt("Read aloud is off.","La lectura en voz alta está desactivada."));
 },true);
 
+// Version 25: unfinished entries stay on this device.
+const v25=(()=>{
+const KEY="amino-medix-light-unfinished-drafts-v25";
+let drafts=Object.create(null);
+try{const x=JSON.parse(localStorage.getItem(KEY)||"{}");if(x&&typeof x==="object")Object.assign(drafts,x);}catch(e){}
+let ready=false,bypass=false,legacy=null,side=null,sheet=null,setup=null,opening=null,warned=false;
+let last=JSON.stringify(drafts);
+const clone=x=>x===undefined?undefined:JSON.parse(JSON.stringify(x));
+const txt=x=>x!==undefined&&x!==null&&String(x).trim()!=="";
+const norm=x=>JSON.stringify(x,(k,v)=>typeof v==="string"?v.trim():v);
+const T=(a,b)=>gt(a,b);
+
+function persist(){
+ const value=JSON.stringify(drafts);
+ if(value===last)return;
+ try{
+  if(Object.keys(drafts).length)localStorage.setItem(KEY,value);else localStorage.removeItem(KEY);
+  last=value;warned=false;
+ }catch(e){
+  if(!warned){warned=true;adToast(T("Could not keep this unfinished entry on this device.","No se pudo guardar esta entrada sin terminar en este dispositivo."));}
+ }
+}
+function db(mode,op){
+ return new Promise((resolve,reject)=>{
+  try{
+   const r=indexedDB.open("amino-medix-light-unfinished-draft-photos-v25",1);
+   r.onupgradeneeded=()=>r.result.createObjectStore("files");
+   r.onerror=()=>reject(r.error);
+   r.onsuccess=()=>{
+    const d=r.result;
+    try{
+     const tx=d.transaction("files",mode),q=op(tx.objectStore("files"));
+     tx.oncomplete=()=>{d.close();resolve(q?q.result:undefined);};
+     tx.onerror=tx.onabort=()=>{d.close();reject(tx.error);};
+    }catch(e){d.close();reject(e);}
+   };
+  }catch(e){reject(e);}
+ });
+}
+const attachments=new WeakMap();
+function attachment(obj,kind){
+ if(!obj)return null;
+ let a=attachments.get(obj);
+ if(!a){a={id:kind+"-"+adId()};attachments.set(obj,a);}
+ if(kind==="photo"){
+  if(!a.saved||a.scan!==obj.scan||a.original!==obj.originalImage||a.librarySaved!==!!obj.librarySaved){
+   a.saved=true;a.scan=obj.scan;a.original=obj.originalImage;a.librarySaved=!!obj.librarySaved;
+   const data={file:obj.file||null,image:obj.scan?obj.scan.image:"",original:obj.originalImage||"",corners:obj.corners||null,
+    libraryId:obj.libraryId||null,librarySaved:!!obj.librarySaved};
+   a.promise=db("readwrite",s=>s.put(data,a.id)).catch(()=>null);
+  }
+ }else if(!a.saved){
+  a.saved=true;a.promise=db("readwrite",s=>s.put({attachment:obj.attachment},a.id)).catch(()=>null);
+ }
+ return a.id;
+}
+function eraseFiles(d){
+ for(const id of [d&&d.photoId,d&&d.labId])if(id)db("readwrite",s=>s.delete(id)).catch(()=>{});
+}
+function put(key,d){
+ const old=drafts[key];
+ if(old){
+  const a=Object.assign({},old,{updated:0}),b=Object.assign({},d,{updated:0});
+  if(JSON.stringify(a)===JSON.stringify(b))return;
+ }
+ drafts[key]=Object.assign({},d,{updated:Date.now()});persist();
+}
+function remove(key,keepMemory=false){
+ const d=drafts[key];
+ if(d){delete drafts[key];persist();eraseFiles(d);}
+ if(!keepMemory){
+  const base=key==="calculator"||key==="add"||key==="labs"?key:key.startsWith("notes:")?"notes":"";
+  if(base)delete v9Drafts[base];
+  if(key==="food")calSuspended=null;
+ }
+}
+
+function fields(root){
+ return root?[...root.querySelectorAll("input,textarea,select")].filter(e=>!["file","button","submit","reset","image","hidden-ignore"].includes(e.type)):[];
+}
+function readFields(root){
+ return fields(root).map(e=>{
+  const x={id:e.id||"",name:e.name||"",type:e.type,value:e.value};
+  if(e.type==="checkbox"||e.type==="radio")x.checked=e.checked;
+  if(e.id==="calWaterGoal")x.data={unit:e.dataset.unit||"",baseValue:e.dataset.baseValue||"",baseMl:e.dataset.baseMl||""};
+  return x;
+ });
+}
+function writeFields(root,list){
+ const all=fields(root),used=new Set();
+ (list||[]).forEach((x,i)=>{
+  let e=x.id?all.find(e=>e.id===x.id&&!used.has(e)):null;
+  if(!e&&x.name){
+   const opts=all.filter(e=>e.name===x.name&&!used.has(e));
+   e=(x.type==="checkbox"||x.type==="radio")?opts.find(e=>e.value===x.value):opts[0];
+  }
+  if(!e&&!x.id&&!x.name)e=all[i];
+  if(!e)return;
+  used.add(e);
+  if(e.type==="checkbox"||e.type==="radio")e.checked=!!x.checked;
+  else{
+   if(e.tagName==="SELECT"&&![...e.options].some(o=>o.value===x.value))e.add(new Option(x.value,x.value));
+   e.value=x.value??"";
+  }
+  if(x.data){
+   e.dataset.unit=x.data.unit;
+   if(x.data.baseValue){e.dataset.baseValue=x.data.baseValue;e.dataset.baseMl=x.data.baseMl;}
+  }
+ });
+}
+
+const scheduleScreens=["peptide","recordDose","dosePattern","phase","phaseMore","start","frequency","customDays","weeklyCount","weeks","off","time","review","photo","photoFields"];
+function legacyKey(){
+ if(adSetupMode()||adView)return "";
+ if(flow==="calc"&&["calcName","dose","strength","water","result"].includes(current))return "calculator";
+ if((flow==="schedule"||flow==="photo")&&scheduleScreens.includes(current))return "add";
+ if(current==="noteText")return "notes:"+noteDay;
+ if(flow==="labs"&&["labReview","labReading"].includes(current)&&labDraft)return "labs";
+ if(flow==="profile"&&["bmiWeight","bmiHeight","bmiAge","bmiGoal"].includes(current)&&bmiDraft)return "bmi";
+ if(current==="name")return "name";
+ if(flow==="calories"&&current==="caloriesFood")return calFoodDraft&&calFoodDraft.id?"food:"+calFoodDraft.id:"food";
+ if(flow==="calories"&&current==="caloriesGoals")return "goals";
+ if(flow==="calories"&&current==="calories")return "water";
+ return "";
+}
+function objFor(k){
+ if(k==="calculator")return calc;
+ if(k==="labs")return labDraft;
+ if(k==="bmi")return bmiDraft;
+ return null;
+}
+function dataFor(k){
+ if(k==="calculator")return {calc:clone(calc)};
+ if(k==="add"){
+  const d={schedule:clone(schedule||{})};
+  if(flow==="photo"){
+   d.photoRead={status:photoRead.status,text:photoRead.text||"",message:photoRead.message||"",lowConfidence:!!photoRead.lowConfidence,progress:0};
+   d.photo=protocolPhoto?attachment(protocolPhoto,"photo"):null;
+   const corrected=document.getElementById("correctedOcrText");
+   if(corrected)d.corrected=corrected.value;
+  }
+  return d;
+ }
+ if(k.startsWith("notes:"))return {noteDay,noteText};
+ if(k==="labs"){
+  const d=Object.assign({},labDraft,{attachment:""});
+  return {lab:clone(d),labId:labDraft.attachment?attachment(labDraft,"lab"):null};
+ }
+ if(k==="bmi")return {bmi:clone(bmiDraft),goalOnly:bmiEditGoalOnly};
+ if(k==="name")return {name:draftName};
+ if(k==="food"||k.startsWith("food:"))return {food:clone(document.getElementById("calFoodForm")?calCollect():(calFoodDraft||{})),date:calDate};
+ if(k==="goals")return {fields:readFields(document.getElementById("calGoalsForm"))};
+ if(k==="water")return {value:document.getElementById("calWaterCustom")?.value||"",unit:document.getElementById("calWaterCustomUnit")?.value||drinkUnit()};
+ return {};
+}
+function compare(k,d){
+ if(!d)return "";
+ if(k==="goals")return norm(d.fields.map(f=>[f.id,f.name,f.value,f.checked??null]));
+ if(k==="water")return norm(String(d.value||"").trim());
+ if(k==="calculator"){const c=Object.assign({},d.calc);delete c.savedId;delete c.doseUnit;delete c.strengthUnit;return norm(c);}
+ if(k==="food"||k.startsWith("food:"))return norm(d.food);
+ return norm(d);
+}
+function meaningful(k,d){
+ if(k==="calculator"){const c=d.calc;return txt(c.name)||["dose","strength","water"].some(n=>c[n]&&txt(c[n].value));}
+ if(k==="add"){const s=d.schedule||{};return !!(d.photo||["peptide","dose","rangeText","frequency","weeks","off","time","nextDose"].some(n=>txt(s[n]))||(s.phases||[]).length);}
+ if(k.startsWith("notes:"))return txt(d.noteText)||txt(notes[d.noteDay]);
+ if(k==="labs"){const l=d.lab||{};return !!(d.labId||txt(l.date)||txt(l.fileName)||txt(l.text)||(l.markers||[]).some(m=>txt(m.name)||txt(m.value)));}
+ if(k==="bmi")return ["weight","feet","inches","cm","age","goal"].some(n=>txt((d.bmi||{})[n]));
+ if(k==="name")return txt(d.name);
+ if(k==="food"||k.startsWith("food:")){const f=d.food||{};return !!(f.id||txt(f.name)||["calories","protein","carbs","fat"].some(n=>txt(f[n])));}
+ if(k==="water")return txt(d.value);
+ return true;
+}
+function summary(k,d){
+ if(k==="calculator"){const c=d.calc;return [c.name,c.dose&&txt(c.dose.value)?c.dose.value+" "+(c.doseUnit||"mg"):""].filter(Boolean).join(" · ");}
+ if(k==="add"){const s=d.schedule||{};return [s.peptide,s.dose].filter(Boolean).join(" · ")||(d.photo?T("Protocol photo","Foto del protocolo"):"");}
+ if(k.startsWith("notes:"))return String(d.noteText||"").slice(0,80);
+ if(k==="labs")return d.lab.fileName||d.lab.date||(d.lab.markers||[]).map(m=>m.name).filter(Boolean).join(", ");
+ if(k==="bmi")return d.bmi&&txt(d.bmi.weight)?d.bmi.weight+" "+d.bmi.weightUnit:"";
+ if(k==="name")return d.name||"";
+ if(k==="food"||k.startsWith("food:"))return d.food.name||"";
+ if(k==="water")return d.value?d.value+" "+d.unit:"";
+ return "";
+}
+function packNav(){
+ const refs=[schedule];
+ const list=history.filter(h=>h&&h.current!=="home"&&
+  (((h.flow==="schedule"||h.flow==="photo")&&scheduleScreens.includes(h.current))||
+   (h.flow==="calc"&&["calcName","dose","strength","water","result"].includes(h.current))||
+   (h.flow==="profile"&&["bmiWeight","bmiHeight","bmiAge","bmiGoal","bmiResult"].includes(h.current))||
+   ["notes","labs","calories"].includes(h.current))).map(h=>{
+    const x={current:h.current,flow:h.flow,selected:h.selected,viewMonth:h.viewMonth,weekStart:h.weekStart,returnToReview:h.returnToReview};
+    if(h.phaseDraft)x.phaseDraft=clone(h.phaseDraft);
+    if(h.scheduleRef){let i=refs.indexOf(h.scheduleRef);if(i<0){refs.push(h.scheduleRef);i=refs.length-1;}x.ref=i;}
+    return x;
+   });
+ return {current,flow,selected,viewMonth,weekStart,returnToReview,combinedPhotoSchedule,origin:adOrigin,tab:adTab,history:list,refs:refs.slice(1).map(r=>clone(r))};
+}
+function newSession(k){
+ return {key:k,obj:objFor(k),base:compare(k,dataFor(k)),initial:current,blocked:false,owned:false};
+}
+function captureLegacy(force=false){
+ if(!ready||!legacy||legacy.blocked)return;
+ const s=legacy,k=s.key;
+ if(!force&&(legacyKey()!==k||objFor(k)!==s.obj))return;
+ const d=dataFor(k),cmp=compare(k,d);
+ if(k==="calculator"&&current==="result"&&savedStoragePersistent&&calc.savedId&&savedProtocols.some(p=>p.id===calc.savedId)){
+  if(drafts[k])remove(k);
+  s.base=cmp;s.owned=false;return;
+ }
+ let changed=cmp!==s.base;
+ if(!changed&&k==="add"&&s.initial==="peptide"&&current!=="peptide"&&current!=="photo")changed=true;
+ if(s.finished&&cmp===s.base)return;
+ if(changed&&meaningful(k,d)){
+  const old=drafts[k];
+  const next={type:"legacy",key:k,data:d,nav:packNav(),base:s.base,initial:s.initial,summary:summary(k,d)};
+  if(k==="add"&&d.photo)next.photoId=d.photo;
+  if(k==="labs"&&d.labId)next.labId=d.labId;
+  put(k,next);s.owned=true;s.finished=false;
+  if(old&&((old.photoId&&old.photoId!==next.photoId)||(old.labId&&old.labId!==next.labId))){
+   eraseFiles({photoId:old.photoId!==next.photoId?old.photoId:null,labId:old.labId!==next.labId?old.labId:null});
+  }
+ }else if(s.owned||drafts[k]){
+  remove(k);s.owned=false;
+ }
+}
+function syncLegacy(){
+ if(!ready)return;
+ const k=legacyKey();
+ if(legacy&&!adView&&((legacy.key==="calculator"&&current==="savedProtocols")||(legacy.key==="add"&&["protocolLibrary","protocolPdf"].includes(current)))){
+  side=legacy;legacy=null;return;
+ }
+ if(side){
+  if(k===side.key&&objFor(k)===side.obj){legacy=side;side=null;}
+  else if(!adView&&["savedProtocols","protocolLibrary","protocolPdf"].includes(current))return;
+  else side=null;
+ }
+ if(!k){legacy=null;return;}
+ if(legacy&&legacy.key===k&&legacy.obj===objFor(k)){captureLegacy();return;}
+ legacy=newSession(k);
+ if(drafts[k]&&!bypass){
+  legacy.blocked=true;show([k]);return;
+ }
+ if(drafts[k]&&bypass)legacy.owned=true;
+ if(k==="food"&&calFoodDraft&&!calFoodDraft.id&&(txt(calFoodDraft.name)||txt(calFoodDraft.calories))){
+  legacy.base="";captureLegacy();
+ }
+}
+function finish(k){
+ const s=legacy&&legacyMatches(legacy.key,k)?legacy:(side&&legacyMatches(side.key,k)?side:null);
+ if(!s||s.blocked)return;
+ remove(s.key);
+ s.owned=false;s.finished=true;
+ try{s.base=compare(s.key,dataFor(s.key));}catch(e){}
+}
+function legacyMatches(a,b){return a===b||(b==="notes"&&a.startsWith("notes:"))||(b==="food"&&a.startsWith("food:"));}
+
+// Sheet forms
+function sheetValues(s){
+ const x={fields:readFields(s.form)};
+ if(s.kind==="compound")x.extra={color:adCompoundColor,glass:adCompoundGlass,size:adCompoundSize};
+ return x;
+}
+function sheetCompare(x){return norm({fields:x.fields.map(f=>[f.id,f.name,f.value,f.checked??null]),extra:x.extra||null});}
+function captureSheet(){
+ if(!ready||!sheet||sheet.blocked||sheet.done||!sheet.form.isConnected)return;
+ const s=sheet,x=sheetValues(s);
+ if(sheetCompare(x)!==s.base){
+  const f=s.form,get=n=>{const e=Array.from(f.elements).find(e=>e.name===n);return e&&e.value||"";};
+  let parts=[];
+  if(s.kind==="dose")parts=[get("compound"),get("amount")?get("amount")+" "+get("unit"):""];
+  else if(s.kind==="calc")parts=[get("calcName"),get("amount")?get("amount")+" "+get("unit"):""];
+  else if(s.kind==="manualProtocol")parts=[get("name"),get("amount")?get("amount")+" "+get("unit"):""];
+  else parts=["name","title","text","hours","count","weight","water","sleepGoal","rest"].map(get).filter(Boolean).slice(0,1).map(v=>v.slice(0,80));
+  let context={};
+  try{context=["dose","compound","workout"].includes(s.kind)?clone(adContext):{};}catch(e){}
+  put(s.key,{type:"sheet",key:s.key,kind:s.kind,title:s.title,summary:parts.filter(Boolean).join(" · "),opener:s.opener,args:s.args,context,base:s.base,fields:x.fields,extra:x.extra||null});
+ }else if(drafts[s.key])remove(s.key);
+}
+function beginSheet(title){
+ sheet=null;
+ if(!ready||!opening)return;
+ const f=adOverlay.querySelector("form[data-ad-form]");if(!f)return;
+ const kind=f.dataset.adForm;
+ let key="sheet:"+kind;
+ if(kind==="dose"&&adContext.entryId!==null&&adContext.entryId!==undefined)key+=":entry-"+adContext.entryId;
+ if(kind==="compound"&&adContext.original)key+=":"+adContext.original;
+ if(kind==="note")key+=":"+(f.elements.date?f.elements.date.value:todayStr());
+ if(kind==="workout"&&adContext.finishWorkout)key+=":active";
+ if(kind==="manualProtocol"&&opening.args[0])key+=":"+opening.args[0];
+ if(kind==="researchRename")return;
+ sheet={key,kind,title,form:f,opener:opening.opener,args:cloneSafe(opening.args),base:"",blocked:false,done:false};
+ sheet.base=sheetCompare(sheetValues(sheet));
+ if(drafts[key]&&!bypass){sheet.blocked=true;show([key]);}
+}
+function cloneSafe(x){try{return JSON.parse(JSON.stringify(x,(k,v)=>typeof v==="object"&&v&&v.nodeType?undefined:v));}catch(e){return [];}}
+
+// Setup and profile editing
+function captureSetup(){
+ if(!ready||!setup||setup.blocked||!adSetupMode()||setup.obj!==adSetupDraft)return;
+ adCollectSetup();
+ if(norm(adSetupDraft)!==setup.base){
+  put(setup.key,{type:"setup",key:setup.key,edit:adSetupEdit,step:adSetupStep,data:clone(adSetupDraft),base:setup.base,agreed:adAgreed,summary:adSetupDraft.name||""});
+ }else if(drafts[setup.key])remove(setup.key);
+}
+function syncSetup(){
+ if(!ready)return;
+ if(!adSetupMode()){setup=null;return;}
+ const key=adSetupEdit?"setup:edit":"setup:new";
+ if(setup&&setup.obj===adSetupDraft&&setup.key===key){captureSetup();return;}
+ setup={key,obj:adSetupDraft,base:norm(adSetupDraft),blocked:false};
+ if(drafts[key]&&!bypass){setup.blocked=true;show([key]);}
+}
+function captureAll(){
+ if(!ready)return;
+ try{captureLegacy();captureSheet();captureSetup();}catch(e){console.error(e);}
+}
+
+// Restore
+const openers={};
+let restoring=false;
+function resetLegacy(n={}){
+ adCloseSheet();v16CloseMenu();adLegacyReset();
+ legacy=null;side=null;
+ adOrigin=n.origin&&n.origin!=="setup"?n.origin:"home";
+ adTab=n.tab||"home";
+}
+async function restorePhotoData(id){
+ const data=await db("readonly",s=>s.get(id));
+ if(!data)throw new Error("Photo unavailable");
+ let file=data.file;
+ if(data.original){
+  const bytes=ocrBase64Bytes(data.original.split(",")[1]);
+  file=new File([bytes],file&&file.name||"protocol.jpg",{type:"image/jpeg"});
+ }
+ if(!file)throw new Error("Photo unavailable");
+ const p={url:URL.createObjectURL(file),file};
+ if(data.libraryId)p.libraryId=data.libraryId;
+ const previous=protocolPhoto;
+ protocolPhoto=p;
+ if(data.image){
+  const img=await loadImageUrl(data.image),canvas=scanResize(img,img.naturalWidth,img.naturalHeight);
+  p.savedScan={canvas,color:canvas,image:data.image,detected:true,skew:0};
+ }
+ await prepareSelectedProtocol(p);
+ if(data.corners)p.corners=data.corners;
+ p.librarySaved=!!data.librarySaved;
+ attachments.set(p,{id,saved:true,scan:p.scan,original:p.originalImage,librarySaved:!!p.librarySaved});
+ return p;
+}
+async function resume(key){
+ const d=drafts[key];closePrompt();if(!d)return;
+ const pendingSheet=sheet&&sheet.blocked&&sheet.key===key&&sheet.form.isConnected?sheet:null;
+ captureAll();
+ legacy=null;side=null;
+ bypass=true;restoring=true;
+ try{
+  if(d.type==="sheet"){
+   if(pendingSheet){sheet=pendingSheet;sheet.blocked=false;}
+   else{
+    sheet=null;adCloseSheet();
+    const op=openers[d.opener];if(!op)throw new Error("Unknown form");
+    op(...(clone(d.args)||[]));
+   }
+   if(!sheet)throw new Error("Form unavailable");
+   sheet.blocked=false;sheet.key=key;sheet.base=d.base;
+   if(["dose","compound","workout"].includes(d.kind))adContext=clone(d.context)||{};
+   if(d.kind==="compound"&&d.extra){
+    adSetColor(d.extra.color,true);adSetVialLook("glass",d.extra.glass,true);adSetVialLook("vialSize",d.extra.size,true);
+   }
+   const f=sheet.form;
+   const saved=(d.fields||[]).find(x=>x.name==="savedDose");
+   if(d.kind==="dose"&&saved&&saved.value&&savedProtocols.some(p=>p.id===saved.value))adApplySavedDose(saved.value,"dose");
+   writeFields(f,d.fields);
+   if(d.kind==="dose")f.querySelectorAll("[data-taken]").forEach(e=>e.hidden=f.elements.status.value==="skipped");
+   if(d.kind==="calc")adUpdateCalc();
+   if(d.kind==="water")drinkPreview("ad");
+   if(d.kind==="manualProtocol")v25ManualToggle(f);
+   captureSheet();
+  }else if(d.type==="setup"){
+   if(d.edit)originalBeginSetup(true);
+   adSetupDraft=clone(d.data);adSetupStep=d.step;adAgreed=!!d.agreed;
+   if(!d.edit){
+    let accepted=false;try{accepted=!!JSON.parse(localStorage.getItem(AD_DISCLAIMER_KEY)||"null")?.accepted;}catch(e){}
+    if(!accepted)adSetupStep="disclaimer";
+   }
+   setup={key,obj:adSetupDraft,base:d.base,blocked:false};
+   adRenderSetup();
+  }else{
+   const k=d.key,c=clone(d.data),n=d.nav;
+   removeMemory(k);
+   sheet=null;resetLegacy(n);
+   current=n.current;flow=n.flow;selected=n.selected||todayStr();viewMonth=n.viewMonth||selected.slice(0,7);
+   weekStart=n.weekStart||startOfWeek(parseDate(selected));returnToReview=!!n.returnToReview;combinedPhotoSchedule=!!n.combinedPhotoSchedule;
+   if(k==="calculator")calc=c.calc;
+   if(k==="add"){
+    schedule=c.schedule;cancelPhotoRead();protocolPhoto=null;protocolPhotoError="";
+    photoRead=c.photoRead?Object.assign(blankPhotoRead(),c.photoRead):blankPhotoRead();
+   }
+   const refs=[schedule].concat(n.refs||[]);
+   history=(n.history||[]).map(h=>{const x=Object.assign({},h);if(h.ref!==undefined)x.scheduleRef=refs[h.ref]||schedule;delete x.ref;return x;});
+   if(k==="add"&&flow==="photo"){
+    if(d.photoId){
+     try{protocolPhoto=await restorePhotoData(d.photoId);}
+     catch(e){protocolPhoto=null;adToast(T("The photo could not be restored. Your entered details were kept.","No se pudo restaurar la foto. Se conservaron los datos ingresados."));}
+    }
+    if(photoRead.status==="reading"){
+     photoRead=photoRead.text?Object.assign(blankPhotoRead(),photoRead,{status:"done"}):
+      current==="photo"?blankPhotoRead():{status:"manual",text:"",message:"",progress:0};
+    }
+   }
+   if(k.startsWith("notes:")){noteDay=c.noteDay;noteText=c.noteText;}
+   if(k==="labs"){
+    labSession++;labDraft=c.lab;
+    if(current==="labReading"){
+     current="labReview";labDraft.status="review";
+     labDraft.message=T("Reading was interrupted. Check these details or type the results.","La lectura se interrumpió. Revisa estos datos o escribe los resultados.");
+    }
+    if(d.labId){
+     try{
+      const a=await db("readonly",s=>s.get(d.labId));
+      if(a){labDraft.attachment=a.attachment;attachments.set(labDraft,{id:d.labId,saved:true});}
+     }catch(e){}
+    }
+   }
+   if(k==="bmi"){bmiDraft=c.bmi;bmiEditGoalOnly=!!c.goalOnly;}
+   if(k==="name")draftName=c.name;
+   if(k==="food"||k.startsWith("food:")){calFoodDraft=c.food;calDate=c.date||todayStr();calSuspended=null;}
+   render(true);
+   if(k==="goals"){writeFields(document.getElementById("calGoalsForm"),c.fields);drinkPreview("calWaterGoal");}
+   if(k==="water"){
+    const e=document.getElementById("calWaterCustom"),u=document.getElementById("calWaterCustomUnit");
+    if(e)e.value=c.value;if(u)u.value=c.unit;drinkPreview("calWaterCustom");
+   }
+   if(k==="add"&&c.corrected!==undefined){const e=document.getElementById("correctedOcrText");if(e)e.value=c.corrected;}
+   legacy={key:k,obj:objFor(k),base:d.base,initial:d.initial,blocked:false,owned:true};
+   captureLegacy();
+  }
+ }catch(e){console.error(e);adToast(T("Could not open this unfinished entry.","No se pudo abrir esta entrada sin terminar."));}
+ finally{bypass=false;restoring=false;}
+}
+function removeMemory(k){
+ if(["calculator","add","labs"].includes(k))delete v9Drafts[k];
+ if(k.startsWith("notes:"))delete v9Drafts.notes;
+ if(k==="food")calSuspended=null;
+}
+function restart(key){
+ const d=drafts[key];closePrompt();if(!d)return;
+ const pendingSheet=sheet&&sheet.blocked&&sheet.key===key?sheet:null;
+ const pendingArgs=pendingSheet?cloneSafe(pendingSheet.args):d.args;
+ const pendingOpener=pendingSheet?pendingSheet.opener:d.opener;
+ // Detach the pending form so capturing cannot recreate or overwrite anything.
+ if(pendingSheet)sheet=null;
+ if(legacy&&legacy.blocked&&legacy.key===key)legacy=null;
+ if(setup&&setup.blocked&&setup.key===key)setup=null;
+ remove(key);
+ captureAll();
+ legacy=null;side=null;sheet=null;
+ bypass=true;
+ try{
+  if(d.type==="setup"){
+   originalBeginSetup(d.edit);
+   setup={key,obj:adSetupDraft,base:norm(adSetupDraft),blocked:false};
+   return;
+  }
+  resetLegacy(d.nav||{});
+  if(d.type==="sheet"){
+   if(openers[pendingOpener])openers[pendingOpener](...(pendingArgs||[]));
+   return;
+  }
+  const k=d.key;
+  if(k==="calculator"){flow="calc";calc=blankCalc();current="calcName";}
+  else if(k==="add"){cancelPhotoRead();protocolPhoto=null;photoRead=blankPhotoRead();flow="schedule";schedule=blankSchedule(adOrigin==="track"&&validDate(adSelected)?adSelected:todayStr());current="peptide";}
+  else if(k.startsWith("notes:")){flow="notes";noteDay=d.data.noteDay;noteText=notes[noteDay]||"";current="noteText";}
+  else if(k==="labs"){labSession++;labDraft=labNewDraft();labDraft.status="review";flow="labs";current="labReview";}
+  else if(k==="bmi"){bmiOpen();return;}
+  else if(k==="name"){flow="name";current="name";draftName=userName;}
+  else if(k==="food"||k.startsWith("food:")){
+   calDate=d.data.date||todayStr();
+   const existing=k.startsWith("food:")?((calData.days||{})[calDate]?.foods||[]).find(f=>f.id===k.slice(5)):null;
+   if(!k.startsWith("food:"))calDate=todayStr();
+   calFoodDraft=existing?Object.assign({},existing,{date:calDate}):{name:"",meal:calDefaultMeal(),servings:1,calories:"",protein:"",carbs:"",fat:"",date:calDate};
+   flow="calories";current="caloriesFood";
+  }
+  else if(k==="goals"){flow="calories";current="caloriesGoals";}
+  else if(k==="water"){flow="calories";current="calories";}
+  history=[];render(true);
+ }finally{bypass=false;}
+}
+
+// Prompt and home card
+const dialog=document.createElement("div");
+dialog.id="v25DraftDialog";dialog.hidden=true;dialog.setAttribute("data-no-translate","");
+document.body.appendChild(dialog);
+
+const labels={
+ calculator:["Syringe calculator","Calculadora de jeringa"],add:["Add Schedule","Agregar horario"],notes:["Personal note","Nota personal"],
+ labs:["Lab results","Resultados de laboratorio"],bmi:["BMI and goal","IMC y objetivo"],name:["Reminder name","Nombre para recordatorios"],
+ food:["Log Food","Registrar comida"],goals:["Nutrition goals","Metas de nutrición"],water:["Log Water","Registrar agua"]
+};
+function title(d){
+ if(d.type==="setup")return d.edit?T("Edit profile","Editar perfil"):T("Profile setup","Configuración del perfil");
+ if(d.type==="sheet")return guidePrefs.lang==="es"?adTranslateText(d.title||""):d.title;
+ const p=labels[d.key.startsWith("notes:")?"notes":d.key.startsWith("food:")?"food":d.key];
+ return p?T(...p):d.key;
+}
+function keys(){return Object.keys(drafts).sort((a,b)=>(drafts[b].updated||0)-(drafts[a].updated||0));}
+function items(list){
+ return list.filter(k=>drafts[k]).map(k=>{
+  const d=drafts[k];
+  return '<div class="v25-draft-item" data-v25-draft="'+esc(k)+'"><strong>'+esc(title(d))+'</strong>'+
+   (txt(d.summary)?'<span class="v25-draft-summary">'+esc(d.summary)+'</span>':'')+
+   '<div class="v25-draft-actions"><button type="button" class="v25-continue" data-v25="continue" data-v25-key="'+esc(k)+'">'+T("Continue","Continuar")+
+   '</button><button type="button" class="v25-restart" data-v25="restart" data-v25-key="'+esc(k)+'">'+T("Start over","Empezar de nuevo")+'</button></div></div>';
+ }).join("");
+}
+let shown=[];
+function show(list){
+ shown=list.filter(k=>drafts[k]);if(!shown.length)return;
+ dialog.innerHTML='<div class="v25-panel" role="dialog" aria-modal="true" aria-labelledby="v25DraftTitle"><h2 id="v25DraftTitle">'+
+  esc(T("Continue where you left off","Continúa donde lo dejaste"))+'</h2><p>'+
+  esc((txt(userName)?userName+", ":"")+T("your unfinished entry is saved on this device. Continue, or start over.","tu entrada sin terminar está guardada en este dispositivo. Continúa o empieza de nuevo."))+'</p>'+
+  items(shown)+'<button type="button" class="v25-later" data-v25="later">'+T("Keep for later","Guardar para después")+'</button></div>';
+ dialog.hidden=false;
+ dialog.querySelector("button")?.focus({preventScroll:true});
+}
+function closePrompt(){dialog.hidden=true;dialog.innerHTML="";shown=[];}
+function later(){
+ closePrompt();
+ if(sheet&&sheet.blocked){sheet.done=true;sheet=null;adCloseSheet();}
+ if(legacy&&legacy.blocked){legacy=null;side=null;adOpen("home");}
+ if(setup&&setup.blocked){
+  if(adSetupEdit){setup=null;adSetupEdit=false;adSetupDraft=null;adOpen("profile");}
+  else addSetupCard();
+ }
+}
+function addSetupCard(){
+ if(!setup||!setup.blocked||!drafts[setup.key])return;
+ const root=adRoot.querySelector(".ad-setup");if(!root||root.querySelector(".v25-drafts"))return;
+ const card=document.createElement("section");card.className="ad-card v25-drafts";card.setAttribute("data-no-translate","");
+ card.innerHTML=items([setup.key]);root.prepend(card);
+}
+window.addEventListener("click",e=>{
+ const b=e.target instanceof Element?e.target.closest("[data-v25]"):null;
+ if(!b)return;
+ e.preventDefault();e.stopImmediatePropagation();
+ const k=b.dataset.v25Key;
+ if(b.dataset.v25==="continue")resume(k);
+ else if(b.dataset.v25==="restart")restart(k);
+ else if(b.dataset.v25==="later")later();
+},true);
+window.addEventListener("keydown",e=>{
+ if(dialog.hidden)return;
+ if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();later();}
+ if(e.key==="Tab"){
+  const bs=[...dialog.querySelectorAll("button")];if(!bs.length)return;
+  if(e.shiftKey&&document.activeElement===bs[0]){e.preventDefault();bs[bs.length-1].focus();}
+  else if(!e.shiftKey&&document.activeElement===bs[bs.length-1]){e.preventDefault();bs[0].focus();}
+ }
+},true);
+const oldHome=adHome;
+adHome=function(){
+ const h=oldHome.apply(this,arguments),list=keys();
+ if(!list.length)return h;
+ const card='<section id="v25Drafts" class="ad-card v25-drafts" data-no-translate><h3 class="v25-card-title">'+T("Unfinished entries","Entradas sin terminar")+'</h3><p class="ad-small ad-muted">'+T("Saved on this device.","Guardado en este dispositivo.")+'</p>'+items(list)+'</section>';
+ const i=h.indexOf('<div class="ad-card ad-next"');
+ return i<0?card+h:h.slice(0,i)+card+h.slice(i);
+};
+
+// Navigation
+const oldRender=render;
+render=function(){
+ if(ready&&!restoring&&legacy&&!legacy.blocked&&!legacy.finished){
+  const k=legacy.key;
+  const inline=k==="food"||k.startsWith("food:")?document.getElementById("calFoodForm"):
+   k==="goals"?document.getElementById("calGoalsForm"):k==="water"?document.getElementById("calWaterCustom"):null;
+  if(inline&&legacyKey()!==k)captureLegacy(true);
+ }
+ const result=oldRender.apply(this,arguments);
+ if(ready&&!restoring){
+  try{syncLegacy();}catch(e){console.error(e);}
+ }
+ if(ready&&typeof v25Decorate==="function")try{v25Decorate();}catch(e){console.error(e);}
+ return result;
+};
+const oldShow=adShow;
+adShow=function(){
+ if(ready&&!restoring)captureAll();
+ const result=oldShow.apply(this,arguments);
+ if(ready){
+  legacy=null;side=null;
+  if(!restoring)syncSetup();
+ }
+ return result;
+};
+const oldCapture=adCaptureLegacy;
+adCaptureLegacy=function(){captureAll();return oldCapture.apply(this,arguments);};
+
+const oldGo=adGoLegacy;
+adGoLegacy=function(){
+ if(ready&&!restoring){captureAll();legacy=null;side=null;}
+ return oldGo.apply(this,arguments);
+};
+const oldStart=startFlow;
+startFlow=function(){
+ if(ready&&!restoring){captureAll();legacy=null;side=null;}
+ const r=oldStart.apply(this,arguments);return r;
+};
+const oldBmiOpen=bmiOpen;
+bmiOpen=function(){
+ if(ready&&!restoring&&!(legacy&&legacy.key==="bmi")){captureAll();legacy=null;side=null;}
+ return oldBmiOpen.apply(this,arguments);
+};
+
+// Successful legacy saves
+const oldSaveSchedule=saveSchedule;
+saveSchedule=function(){
+ const s=legacy,before=flow;
+ const r=oldSaveSchedule.apply(this,arguments);
+ if(s&&s.key==="add"&&!s.blocked&&(before==="schedule"||before==="photo")&&flow==="calendar"){
+  if(!trackerProblems.has("entries")&&!trackerProblems.has("runs"))remove("add");
+ }
+ return r;
+};
+const oldLabSave=labSave;
+labSave=function(){
+ const d=labDraft,s=legacy;
+ const r=oldLabSave.apply(this,arguments);
+ if(d&&!labDraft&&labPersistent&&s&&s.key==="labs"&&!s.blocked)remove("labs");
+ return r;
+};
+const oldLabAction=labAction;
+labAction=function(a){
+ const s=legacy;
+ if(a==="labCancel"&&s&&s.key==="labs"&&!s.blocked){remove("labs");legacy=null;}
+ if(a==="labManual"||a==="labCancel"){captureAll();}
+ return oldLabAction.apply(this,arguments);
+};
+const oldBmiAdvance=bmiAdvance;
+bmiAdvance=function(){
+ const s=legacy;
+ const r=oldBmiAdvance.apply(this,arguments);
+ if(s&&s.key==="bmi"&&!s.blocked&&current==="bmiResult")remove("bmi");
+ return r;
+};
+const oldBmiAction=bmiAction;
+bmiAction=function(a){
+ if((a==="bmiSkip"||a==="bmiDelete")&&legacy&&legacy.key==="bmi"&&!legacy.blocked)finish("bmi");
+ return oldBmiAction.apply(this,arguments);
+};
+document.getElementById("screen").addEventListener("submit",e=>{
+ const id=e.target.id,s=legacy;
+ if(!s||s.blocked)return;
+ if((id==="calFoodForm"&&(s.key==="food"||s.key.startsWith("food:")))||(id==="calGoalsForm"&&s.key==="goals")){
+  if(current==="calories")remove(s.key);
+ }
+});
+const oldCalWater=calAddWater;
+calAddWater=function(...args){
+ const date=calDate,before=((calData.days||{})[date]?.water||[]).length;
+ const s=legacy;
+ const r=oldCalWater.apply(this,args);
+ const after=((calData.days||{})[date]?.water||[]).length;
+ if(s&&s.key==="water"&&!s.blocked&&after>before){
+  remove("water");
+  if(legacy&&legacy.key==="water"){legacy.base=compare("water",dataFor("water"));legacy.owned=false;}
+ }
+ return r;
+};
+
+// Sheets
+const oldSheet=adSheet;
+adSheet=function(type,title,content,cls){
+ captureAll();
+ sheet=null;
+ const r=oldSheet.apply(this,arguments);
+ beginSheet(title);
+ if(ready&&typeof v25Decorate==="function")try{v25Decorate();}catch(e){console.error(e);}
+ return r;
+};
+const submitting=[];
+const oldClose=adCloseSheet;
+adCloseSheet=function(){
+ if(ready){
+  const sub=sheet&&submitting.slice().reverse().find(x=>x.sheet===sheet);
+  if(sub){sub.success=true;sheet.done=true;remove(sheet.key);}
+  captureAll();
+  sheet=null;
+ }
+ return oldClose.apply(this,arguments);
+};
+const oldSubmit=adSubmitForm;
+adSubmitForm=async function(f){
+ const s=sheet&&sheet.form===f?sheet:null;
+ const ctx={sheet:s,success:false};
+ if(s)submitting.push(ctx);
+ try{return await oldSubmit.apply(this,arguments);}
+ finally{
+  const i=submitting.indexOf(ctx);if(i>=0)submitting.splice(i,1);
+ }
+};
+const oldWater=adAddWater;
+adAddWater=function(){
+ const s=sheet,r=oldWater.apply(this,arguments);
+ if(s&&s.kind==="water"&&!s.blocked&&!s.form.isConnected)remove(s.key);
+ return r;
+};
+const oldQuickSave=adSaveQuickCalc;
+adSaveQuickCalc=function(){
+ const before=savedProtocols[0],s=sheet;
+ const r=oldQuickSave.apply(this,arguments);
+ if(s&&s.kind==="calc"&&!s.blocked&&savedProtocols[0]!==before&&savedStoragePersistent){
+  remove(s.key);s.base=sheetCompare(sheetValues(s));
+ }
+ return r;
+};
+function wrapOpener(name,fn){
+ const wrapped=function(...args){
+  const previous=opening;
+  opening={opener:name,args};
+  try{return fn.apply(this,args);}finally{opening=previous;}
+ };
+ openers[name]=wrapped;
+ return wrapped;
+}
+adDoseForm=wrapOpener("dose",adDoseForm);
+adCompoundForm=wrapOpener("compound",adCompoundForm);
+adQuickCalcSheet=wrapOpener("quickCalc",adQuickCalcSheet);
+adLifeForm=wrapOpener("life",adLifeForm);
+
+// Setup
+const originalBeginSetup=adBeginSetup;
+adBeginSetup=function(edit=false){
+ captureAll();setup=null;
+ return originalBeginSetup.apply(this,arguments);
+};
+const oldSetupRender=adRenderSetup;
+adRenderSetup=function(){
+ const r=oldSetupRender.apply(this,arguments);
+ if(ready&&!restoring)syncSetup();
+ return r;
+};
+const oldSetupNext=adSetupNext;
+adSetupNext=function(){
+ if(setup&&setup.blocked&&adSetupMode()){show([setup.key]);return;}
+ const s=setup,r=oldSetupNext.apply(this,arguments);
+ if(s&&!adSetupMode()){remove(s.key);setup=null;}
+ return r;
+};
+const oldAction=adAction;
+adAction=function(a){
+ if(a==="setupCancel"&&setup&&setup.key==="setup:edit"&&!setup.blocked){remove(setup.key);setup=null;}
+ return oldAction.apply(this,arguments);
+};
+
+for(const event of ["input","change"]){
+ window.addEventListener(event,e=>{
+  if(!ready||!(e.target instanceof Element)||dialog.contains(e.target))return;
+  if(setup&&setup.blocked&&adSetupMode()){show([setup.key]);return;}
+  captureAll();
+ });
+}
+let queued=false;
+window.addEventListener("click",()=>{
+ if(!ready||queued)return;
+ queued=true;
+ setTimeout(()=>{queued=false;captureAll();},0);
+},true);
+window.addEventListener("pagehide",captureAll);
+window.addEventListener("beforeunload",captureAll);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")captureAll();});
+
+const oldLanguage=guideRefreshLanguage;
+guideRefreshLanguage=function(){
+ captureAll();
+ const previousGoals=legacy&&legacy.key==="goals"?readFields(document.getElementById("calGoalsForm")):null;
+ const r=oldLanguage.apply(this,arguments);
+ if(previousGoals&&legacy&&legacy.key==="goals"&&drafts.goals)writeFields(document.getElementById("calGoalsForm"),previousGoals);
+ if(!dialog.hidden)show(shown);
+ if(typeof v25Decorate==="function")v25Decorate();
+ return r;
+};
+
+return {
+ ready(){ready=true;},
+ initial(){
+  try{
+   if(adSetupMode())syncSetup();else syncLegacy();
+   if(dialog.hidden&&keys().length)show(keys());
+  }catch(e){console.error(e);}
+ },
+ finish,captureAll,remove,
+ useManual(fn){openers.manual=fn;},
+ decorate(fn){
+  const wrapped=function(...args){
+   const previous=opening;opening={opener:"manual",args};
+   try{return fn.apply(this,args);}finally{opening=previous;}
+  };
+  openers.manual=wrapped;return wrapped;
+ }
+};
+})();
+
+
+// Version 25: the user's own reference protocols, next-cycle dose, and speech input.
+function v25ManualUnit(p){return p.manual===true?p.doseUnit:massUnit(p.doseUnit);}
+function v25ManualDetails(p){
+ const parts=[];
+ if(p.compound&&p.compound!==p.name)parts.push(p.compound);
+ if(p.frequency)parts.push(frequencyNames[p.frequency]||p.frequency);
+ if(p.weeks!==""&&p.weeks!==undefined&&p.frequency!=="once")parts.push(p.weeks+" "+(Number(p.weeks)===1?"week on":"weeks on"));
+ if(p.off!==""&&p.off!==undefined&&p.frequency!=="once")parts.push(p.off+" "+(p.offUnit==="months"?"months off":(Number(p.off)===1?"week off":"weeks off")));
+ return parts.join(" · ");
+}
+function v25NextDoseHTML(id){
+ return '<div class="v25-next-dose" id="'+id+'Wrap"><label for="'+id+'" data-no-translate>'+esc(gt("Starting dose for the next cycle (optional)","Dosis inicial del próximo ciclo (opcional)"))+'</label>'+
+ '<input class="field" id="'+id+'" type="text" autocomplete="off" maxlength="120" data-v25-next placeholder="'+esc(gt("Enter amount and unit","Ingresa la cantidad y la unidad"))+'" value="'+esc(schedule.nextDose||"")+'">'+
+ '<p class="note" data-no-translate>'+esc(gt("Enter your own dose for when you start back. Leave blank to keep the same dose. A different dose entered here applies to every entry in the next cycle.","Ingresa tu propia dosis para cuando vuelvas a empezar. Déjalo en blanco para mantener la misma dosis. Una dosis diferente ingresada aquí se aplica a cada registro del próximo ciclo."))+'</p></div>';
+}
+function v25UpdateNextVisibility(){
+ const w=document.getElementById("nextDoseInputWrap")||document.getElementById("photo-nextDoseWrap");
+ if(!w)return;
+ w.hidden=schedule.frequency==="once"||!(Number(schedule.off)>0);
+}
+
+function v25ManualForm(id=""){
+ const p=id?savedProtocols.find(x=>x.id===id&&x.manual):null;
+ const x=p||{name:"",compound:(!adView&&(flow==="schedule"||flow==="photo")&&schedule.peptide)||"",dose:"",doseUnit:"mg",frequency:"",days:[],weeks:"",off:"",offUnit:"weeks",nextDose:"",time:"",notes:""};
+ let h='<div data-no-translate><p class="ad-muted">'+esc(gt("Save your own reference protocol. This is your entry, not a recommended dose.","Guarda tu propio protocolo de referencia. Esta es tu entrada, no una dosis recomendada."))+'</p>';
+ h+=adField("name",gt("Protocol name","Nombre del protocolo"),x.name,"text",'required maxlength="80" autocomplete="off"');
+ h+=adField("compound",gt("Compound (optional)","Compuesto (opcional)"),x.compound||"","text",'required maxlength="80" autocomplete="off"'.replace("required ",""));
+ h+='<div class="ad-two">'+adNum("amount",gt("Your dose","Tu dosis"),x.dose)+adSelect("unit",gt("Dose unit","Unidad de dosis"),adUnits,x.doseUnit||"mg")+'</div>';
+ h+=adSelect("frequency",gt("Frequency (optional)","Frecuencia (opcional)"),[["",gt("Choose later","Elegir después")]].concat(Object.entries(frequencyNames)),x.frequency||"");
+ h+='<fieldset class="ad-weekdays" data-v25-custom><legend>'+esc(gt("Days of the week","Días de la semana"))+'</legend><div class="ad-chips">'+
+ dayIds.map((d,i)=>'<label class="ad-check"><input type="checkbox" name="days" value="'+d+'"><span>'+dows[i]+'</span></label>').join("")+'</div></fieldset>';
+ h+='<div data-v25-cycle><div class="ad-two">'+
+ adField("weeks",gt("Weeks on (optional)","Semanas de ciclo (opcional)"),x.weeks??"","number",'min="1" max="5200" step="1" inputmode="numeric"')+
+ adField("off",gt("Time off (optional)","Tiempo de descanso (opcional)"),x.off??"","number",'min="0" max="1200" step="1" inputmode="numeric"')+'</div>'+
+ adSelect("offUnit",gt("Time off unit","Unidad del descanso"),[["weeks",gt("Weeks","Semanas")],["months",gt("Months","Meses")]],x.offUnit||"weeks")+
+ adField("nextDose",gt("Next cycle starting dose (optional)","Dosis inicial del próximo ciclo (opcional)"),x.nextDose||"","text",'maxlength="120" placeholder="'+esc(gt("Leave blank to keep the same dose","Déjalo en blanco para mantener la misma dosis"))+'"')+'</div>';
+ h+=adField("time",gt("Reminder time (optional)","Hora del recordatorio (opcional)"),x.time||"","time");
+ h+='<div class="v25-calendar-time" data-v25-manual-calendar></div>';
+ h+=adArea("notes",gt("Your protocol notes (optional)","Notas de tu protocolo (opcional)"),x.notes||"",4000);
+ h+=adSubmit(gt(p?"Save changes":"Save reference protocol",p?"Guardar cambios":"Guardar protocolo de referencia"))+'</div>';
+ v25ManualEditing=p?p.id:"";
+ adSheet("manualProtocol",p?gt("Edit reference protocol","Editar protocolo de referencia"):gt("Write a reference protocol","Escribir un protocolo de referencia"),adForm("manualProtocol",h));
+ const f=adOverlay.querySelector('[data-ad-form="manualProtocol"]');
+ if(f){
+  f.querySelectorAll('[name="days"]').forEach(e=>e.checked=(x.days||[]).map(String).includes(e.value));
+  v25ManualToggle(f);
+ }
+}
+let v25ManualEditing="";
+function v25ManualToggle(f){
+ if(!f)return;
+ const custom=f.querySelector("[data-v25-custom]"),cycle=f.querySelector("[data-v25-cycle]");
+ if(custom)custom.hidden=f.elements.frequency.value!=="custom";
+ if(cycle)cycle.hidden=f.elements.frequency.value==="once";
+}
+function v25RefreshAfterProtocol(){
+ if(adView)adRefresh();
+ else{
+  const screen=document.getElementById("screen");
+  if(current==="savedProtocols"||((flow==="schedule"||flow==="photo")&&["peptide","recordDose","phase","photoFields","review"].includes(current))){
+   v25.captureAll();
+   // Preserve typed corrections that live only in the photo form.
+   const corrected=document.getElementById("correctedOcrText");
+   const correction=corrected?corrected.value:null;
+   const y=window.scrollY;
+   render(false);
+   const again=document.getElementById("correctedOcrText");
+   if(again&&correction!==null)again.value=correction;
+   window.scrollTo(0,y);
+  }
+ }
+}
+function v25SaveManual(f){
+ const v=Object.fromEntries(new FormData(f));
+ const name=adRequire(v.name,gt("Enter a protocol name.","Ingresa un nombre para el protocolo."));
+ const dose=adPositive(v.amount,gt("Enter a dose greater than zero.","Ingresa una dosis mayor que cero."));
+ if(!adUnits.includes(v.unit))throw Error(gt("Choose a dose unit.","Elige una unidad de dosis."));
+ const frequency=String(v.frequency||"");
+ if(frequency&&!Object.prototype.hasOwnProperty.call(frequencyNames,frequency))throw Error(gt("Choose a frequency.","Elige una frecuencia."));
+ const days=f.elements.frequency.value==="custom"?new FormData(f).getAll("days").map(Number):[];
+ if(frequency==="custom"&&!days.length)throw Error(gt("Pick at least one day of the week.","Elige al menos un día de la semana."));
+ const once=frequency==="once";
+ const weeks=once?"":String(v.weeks||"").trim(),off=once?"":String(v.off||"").trim();
+ if(weeks!==""&&(!Number.isInteger(Number(weeks))||Number(weeks)<1||Number(weeks)>5200))throw Error(gt("Enter a whole number of weeks on.","Ingresa un número entero de semanas de ciclo."));
+ if(off!==""&&(!Number.isInteger(Number(off))||Number(off)<0||Number(off)>(v.offUnit==="months"?1200:5200)))throw Error(gt("Enter a whole number for time off, or 0.","Ingresa un número entero para el descanso, o 0."));
+ const id=v25ManualEditing||("manual-"+adId());
+ const index=savedProtocols.findIndex(p=>p.id===id);
+ const record={id,manual:true,name,compound:String(v.compound||"").trim(),dose,doseUnit:v.unit,frequency,days,weeks,off,
+  offUnit:v.offUnit==="months"?"months":"weeks",nextDose:once?"":String(v.nextDose||"").trim(),time:String(v.time||""),
+  notes:String(v.notes||"").trim(),savedAt:new Date().toISOString()};
+ const before=savedProtocols.slice();
+ if(index>=0)savedProtocols[index]=record;else savedProtocols.unshift(record);
+ try{localStorage.setItem(SAVED_PROTOCOLS_KEY,JSON.stringify(savedProtocols));}
+ catch(e){savedProtocols=before;throw Error(gt("Could not save this reference protocol on this device.","No se pudo guardar este protocolo de referencia en este dispositivo."));}
+ adCloseSheet();
+ v25RefreshAfterProtocol();
+ adToast(gt("Reference protocol saved.","Protocolo de referencia guardado."));
+}
+function v25ApplyManual(p,target){
+ if(target==="phase"){
+  schedule.phaseDraft.dose=savedUnitsDose(p);
+  schedule.phaseDraft.savedId=p.id;schedule.phaseDraft.saved=true;
+  return;
+ }
+ if(p.frequency&&!(p.frequency==="once"&&(manualChanging()||schedule.rangeMode))){
+  if(!schedule.frequency||schedule.referenceProtocolId===p.id||schedule.referenceFrequency===schedule.frequency){
+   schedule.frequency=p.frequency;
+   schedule.days=(p.days||[]).slice();
+  }else{
+   // The selected reference is applied, and each guided step remains editable.
+   schedule.frequency=p.frequency;
+   schedule.days=(p.days||[]).slice();
+  }
+  schedule.referenceFrequency=p.frequency;
+ }
+ if(p.weeks!==""&&p.weeks!==undefined&&!schedule.rangeMode&&schedule.frequency!=="once")schedule.weeks=String(p.weeks);
+ if(p.off!==""&&p.off!==undefined&&schedule.frequency!=="once"){
+  schedule.off=String(p.off);schedule.offUnit=p.offUnit==="months"?"months":"weeks";schedule.offWritten="";
+ }
+ if(p.time)schedule.time=p.time;
+ if(p.nextDose)schedule.nextDose=p.nextDose;
+ if(p.notes){
+  if(!schedule.preparation)schedule.preparation=p.notes;
+  else if(!schedule.preparation.includes(p.notes)){
+   if(schedule.referenceNotes&&schedule.preparation===schedule.referenceNotes)schedule.preparation=p.notes;
+   else schedule.preparation=schedule.preparation+"\n"+p.notes;
+  }
+  schedule.referenceNotes=p.notes;
+ }
+ schedule.referenceProtocolId=p.id;
+}
+
+// Speech recognition uses only what the browser actually returns.
+let v25Recognition=null,v25SpeechButton=null;
+function v25SpeechAPI(){return window.SpeechRecognition||window.webkitSpeechRecognition||null;}
+function v25StopSpeech(){
+ if(v25Recognition){
+  const r=v25Recognition;v25Recognition=null;
+  try{r.abort();}catch(e){}
+ }
+ if(v25SpeechButton){v25SpeechButton.classList.remove("listening");v25SpeechButton.setAttribute("aria-pressed","false");}
+ v25SpeechButton=null;
+}
+function v25SplitNumberWords(text){
+ const small={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90,
+ cero:0,uno:1,una:1,un:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,dieciseis:16,dieciséis:16,veinte:20,treinta:30,cuarenta:40,cincuenta:50,sesenta:60,setenta:70,ochenta:80,noventa:90};
+ let s=String(text||"").toLowerCase().replace(/(\d),(\d{3})\b/g,"$1$2");
+ s=s.replace(/\bhalf\b/g,"0.5");
+ const words=s.replace(/[,;]/g," , ").split(/\s+/).filter(Boolean);
+ const out=[];
+ for(let i=0;i<words.length;i++){
+  const w=words[i].replace(/-/g," ");
+  if(w.includes(" ")){words.splice(i,1,...w.split(/\s+/));i--;continue;}
+  const isNum=t=>Object.prototype.hasOwnProperty.call(small,t)||["hundred","thousand","cien","ciento","cientos","mil"].includes(t);
+  if(!isNum(w)){out.push(w);continue;}
+  let total=0,cur=0,j=i;
+  for(;j<words.length;j++){
+   const t=words[j];
+   if(Object.prototype.hasOwnProperty.call(small,t))cur+=small[t];
+   else if(["hundred","cien","ciento","cientos"].includes(t))cur=(cur||1)*100;
+   else if(["thousand","mil"].includes(t)){total+=(cur||1)*1000;cur=0;}
+   else if((t==="and"||t==="y")&&j>i&&words[j+1]&&Object.prototype.hasOwnProperty.call(small,words[j+1]))continue;
+   else break;
+  }
+  let value=String(total+cur);
+  if((words[j]==="point"||words[j]==="punto"||words[j]==="coma")&&words[j+1]&&(Object.prototype.hasOwnProperty.call(small,words[j+1])||/^\d+$/.test(words[j+1]))){
+   j++;let frac="";
+   while(j<words.length&&(Object.prototype.hasOwnProperty.call(small,words[j])||/^\d+$/.test(words[j]))){
+    frac+=Object.prototype.hasOwnProperty.call(small,words[j])?String(small[words[j]]):words[j];j++;
+   }
+   value+="."+frac;
+  }
+  out.push(value);i=j-1;
+ }
+ return out.join(" ").replace(/\s+,/g,",").replace(/\b(\d+)\s*(?:point|punto)\s*(\d+)\b/g,"$1.$2").replace(/,\s*$/,"").trim();
+}
+function v25NormalizeSpeech(text){
+ let s=v25SplitNumberWords(text);
+ s=s.replace(/\bmicro\s*grams?\b|\bmicrogramos?\b|\bμg\b|\bµg\b|\bug\b/g,"mcg")
+ .replace(/\bmilli\s*grams?\b|\bmiligramos?\b/g,"mg")
+ .replace(/\bmilli\s*liters?\b|\bmilli\s*litres?\b|\bmililitros?\b/g,"mL")
+ .replace(/\binternational units?\b|\bunidades internacionales\b|\biu\b/g,"IU")
+ .replace(/\bgrams?\b|\bgramos?\b/g,"g")
+ .replace(/(\d)(mcg|mg|mL|IU|units?|g)\b/g,"$1 $2");
+ return s;
+}
+function v25ParseDose(text){
+ const s=v25NormalizeSpeech(text);
+ const m=s.match(/(\d+(?:\.\d+)?|\.\d+)\s*(mcg|mg|mL|IU|units?|unidades|unidad|g)\b/i)||s.match(/(\d+(?:\.\d+)?|\.\d+)/);
+ if(!m)return null;
+ const n=Number(m[1]);if(!Number.isFinite(n)||n<=0)return null;
+ let u=m[2]||"";
+ const lower=u.toLowerCase();
+ if(lower==="mcg")u="mcg";else if(lower==="mg")u="mg";else if(lower==="ml")u="mL";else if(lower==="iu")u="IU";
+ else if(["unit","units","unidad","unidades"].includes(lower))u="units";else if(lower==="g")u="g";
+ return {n,u,index:m.index,length:m[0].length,text:String(n)+(u?" "+u:"")};
+}
+function v25ParseScheduleSpeech(text){
+ let s=v25NormalizeSpeech(text);
+ const result={};
+ // Ignore spoken clock times: reminders are chosen with the time picker.
+ const next=/((?:next cycle|next starting dose|next dose|start(?:ing)? back|restart|próximo ciclo|proximo ciclo|siguiente ciclo)[^,;]*)/i;
+ const nm=s.match(next);
+ if(nm){
+  const part=nm[1];
+  const dose=v25ParseDose(part.replace(/(\d+(?:\.\d+)?)\s*(?:weeks?|semanas?|months?|mes(?:es)?)/g,""));
+  if(dose){result.nextDose=dose.text;s=s.replace(nm[0],part.replace(dose.text,"")); 
+   // Remove the whole next-cycle clause only if it contains no duration.
+  }
+  if(!/weeks?|semanas?|months?|mes(?:es)?/.test(part))s=s.replace(nm[0]," , ");
+  else{
+   // Remove the next-cycle dose from this clause.
+   const raw=part.match(/(\d+(?:\.\d+)?)\s*(mcg|mg|mL|IU|units?|unidades|unidad|g)\b/i);
+   if(raw)s=s.replace(nm[0],part.replace(raw[0],""));
+  }
+ }
+ const dur=/(?:(on|off|break|time off|weeks on|weeks off)\s*[:,]?\s*)?(\d+(?:\.\d+)?)\s*(weeks?|wks?|semanas?|months?|mes(?:es)?)(?:\s+(on|off|of treatment|de ciclo|de descanso|descanso|off time))?/g;
+ let m;const spans=[];
+ while((m=dur.exec(s))){
+  const before=(m[1]||"").toLowerCase(),after=(m[4]||"").toLowerCase();
+  const n=Number(m[2]);
+  let kind="";
+  if(["off","break","time off","weeks off"].includes(before)||["off","de descanso","descanso","off time"].includes(after))kind="off";
+  else if(["on","weeks on"].includes(before)||["on","of treatment","de ciclo"].includes(after))kind="weeks";
+  spans.push({index:m.index,end:dur.lastIndex,n,kind,month:/month|mes/.test(m[3])});
+ }
+ // Also recognize "time off: ..." wording and "take 2 weeks..." 
+ for(const sp of spans){
+  if(!sp.kind){
+   const prefix=s.slice(Math.max(0,sp.index-24),sp.index);
+   const suffix=s.slice(sp.end,sp.end+24);
+   if(/(?:time off|off for|break of|break for|rest for|descanso de|descanso)\s*$/.test(prefix)||/^\s*(?:then off|de descanso)/.test(suffix))sp.kind="off";
+  }
+ }
+ for(const sp of spans){
+  if(!sp.kind&&!sp.month&&result.weeks===undefined&&!spans.some(x=>x.kind==="weeks"))sp.kind="weeks";
+  if(!Number.isInteger(sp.n))continue;
+  if(sp.kind==="weeks"&&sp.n>0&&!sp.month)result.weeks=String(sp.n);
+  if(sp.kind==="off"&&sp.n>=0){result.off=String(sp.n);result.offUnit=sp.month?"months":"weeks";}
+ }
+ if(/\b(?:no time off|no break|sin descanso|no weeks off)\b/.test(s)){result.off="0";result.offUnit="weeks";}
+ let rest=s;
+ for(const sp of spans.slice().reverse())rest=rest.slice(0,sp.index)+" , "+rest.slice(sp.end);
+ // Remove frequency phrases such as "3 times a week".
+ rest=rest.replace(/\b\d+(?:\.\d+)?\s*(?:times?|veces|vez|days?|días|dias)\b[^,;]*/g," , ");
+ rest=rest.replace(/\b\d{1,2}:\d{2}\s*(?:am|pm)?\b/g," , ").replace(/\b\d+(?:\.\d+)?\s*(?:am|pm|a\.m\.|p\.m\.)/g," , ");
+ rest=rest.replace(/\bat\s+\d+(?:\.\d+)?\b/g," , ");
+ const doses=[];
+ const re=/(^|[^\d.])(\d+(?:\.\d+)?|\.\d+)\s*(mcg|mg|mL|IU|units?|unidades|unidad|g)\b/gi;
+ while((m=re.exec(rest))){
+  const preceding=rest.slice(Math.max(0,m.index-22),m.index+m[1].length);
+  const d=v25ParseDose(m[2]+" "+m[3]);
+  if(d){
+   if(result.nextDose===undefined&&/(next cycle|next dose|start back|restart|próximo ciclo|siguiente ciclo)/i.test(preceding))result.nextDose=d.text;
+   else doses.push(d);
+  }
+ }
+ if(doses.length)result.dose=doses[0].text;
+ if(result.dose===undefined){
+  const labeled=rest.match(/(?:dose|dosis)\s*[:,]?\s*(?:is|of|de)?\s*(\d+(?:\.\d+)?)/i);
+  if(labeled&&Number(labeled[1])>0)result.dose=String(Number(labeled[1]));
+ }
+ return result;
+}
+
+function v25SetValue(input,value){
+ if(!input||!input.isConnected)return;
+ const max=Number(input.maxLength);
+ if(max>0)value=String(value).slice(0,max);
+ input.value=String(value);
+ input.dispatchEvent(new Event("input",{bubbles:true}));
+ input.dispatchEvent(new Event("change",{bubbles:true}));
+}
+function v25ApplyCombined(values,form){
+ const applied=[];
+ if(form){
+  if(values.dose!==undefined){
+   const d=v25ParseDose(values.dose);
+   if(d){
+    form.elements.amount.value=String(d.n);
+    if(d.u&&adUnits.includes(d.u))form.elements.unit.value=d.u;
+    applied.push(gt("Dose: ","Dosis: ")+d.n+" "+form.elements.unit.value);
+    if(d.u&&!adUnits.includes(d.u))applied.push(gt("Check the dose unit.","Revisa la unidad de dosis."));
+   }
+  }
+  for(const k of ["weeks","off","nextDose"])if(values[k]!==undefined&&form.elements[k])form.elements[k].value=values[k];
+  if(values.offUnit)form.elements.offUnit.value=values.offUnit;
+  v25ManualToggle(form);
+ }else{
+  if(values.dose!==undefined){
+   if(current==="phase"&&schedule.phaseDraft){
+    schedule.phaseDraft.dose=values.dose;delete schedule.phaseDraft.savedId;schedule.phaseDraft.saved=false;
+   }else if(!schedule.rangeMode){
+    schedule.dose=values.dose;delete schedule.doseSaved;schedule.doseEntry="manual";
+   }
+  }
+  if(values.weeks!==undefined&&!schedule.rangeMode)schedule.weeks=values.weeks;
+  if(values.off!==undefined){schedule.off=values.off;schedule.offUnit=values.offUnit||"weeks";schedule.offWritten="";}
+  if(values.nextDose!==undefined)schedule.nextDose=values.nextDose;
+ }
+ if(values.dose!==undefined&&(form||!schedule.rangeMode||current==="phase")&&!form)applied.push(gt("Dose: ","Dosis: ")+values.dose);
+ if(values.weeks!==undefined&&(form||!schedule.rangeMode))applied.push(gt("Weeks on: ","Semanas de ciclo: ")+values.weeks);
+ if(values.off!==undefined)applied.push(gt("Time off: ","Descanso: ")+values.off+" "+(values.offUnit==="months"?gt("months","meses"):gt("weeks","semanas")));
+ if(values.nextDose!==undefined)applied.push(gt("Next cycle: ","Próximo ciclo: ")+values.nextDose);
+ return applied;
+}
+function v25ApplyField(input,text,mode){
+ if(mode==="text"){
+  const old=input.value.trim();
+  v25SetValue(input,old?old+(input.tagName==="TEXTAREA"?"\n":" ")+text:text);
+  return true;
+ }
+ if(mode==="weeks"||mode==="off"){
+  const s=v25NormalizeSpeech(text);
+  if(mode==="off"&&/\b(?:none|no|nothing|ninguno)\b/.test(s)){v25SetValue(input,"0");return true;}
+  const m=s.match(/\d+(?:\.\d+)?/);
+  if(!m)return false;
+  const n=Number(m[0]);
+  if(!Number.isInteger(n)||n<(mode==="off"?0:1))return false;
+  v25SetValue(input,String(n));
+  if(mode==="off"){
+   const unit=/month|mes/.test(s)?"months":/week|semana/.test(s)?"weeks":"";
+   if(unit){
+    const form=input.closest('[data-ad-form="manualProtocol"]');
+    if(form)form.elements.offUnit.value=unit;
+    else if(["schedule","photo"].includes(flow)){schedule.offUnit=unit;schedule.offWritten="";}
+   }
+  }
+  return true;
+ }
+ const d=v25ParseDose(text);
+ if(!d)return false;
+ const form=input.closest("form[data-ad-form]");
+ if(input.type==="number"){
+  const unit=form&&form.elements[(input.name==="strength")?"strengthUnit":"unit"];
+  if(d.u&&unit){
+   if(![...unit.options].some(o=>o.value===d.u))return false;
+   unit.value=d.u;
+  }
+  v25SetValue(input,String(d.n));
+  if(form&&form.dataset.adForm==="dose"){ /* row event updates drafts */ }
+  return true;
+ }
+ if(input.id==="calcCustomInput"){
+  let n=d.n;
+  if(current==="water"){
+   if(d.u&&d.u!=="mL")return false;
+  }else if(current==="dose"||current==="strength"){
+   const target=massUnit(current==="dose"?calc.doseUnit:calc.strengthUnit);
+   if(d.u&&d.u!==target){
+    if(!["mg","mcg"].includes(d.u))return false;
+    n=target==="mcg"?n*1000:n/1000;
+   }
+  }
+  v25SetValue(input,String(Number(n.toPrecision(12))));return true;
+ }
+ v25SetValue(input,d.text);return true;
+}
+
+function v25Listen(button,status,mode,target){
+ if(v25Recognition&&v25SpeechButton===button){
+  try{v25Recognition.stop();}catch(e){v25StopSpeech();}
+  return;
+ }
+ v25StopSpeech();
+ const API=v25SpeechAPI();
+ if(!API){status.textContent=gt("Speech input is not available in this browser. You can still type.","La entrada por voz no está disponible en este navegador. Puedes seguir escribiendo.");return;}
+ let r;
+ try{r=new API();}catch(e){status.textContent=gt("Speech input is not available in this browser. You can still type.","La entrada por voz no está disponible en este navegador. Puedes seguir escribiendo.");return;}
+ const originalFlow=flow,originalCurrent=current,originalSchedule=schedule,originalCalc=calc;
+ const originalLabel=button.textContent;
+ v25Recognition=r;v25SpeechButton=button;
+ r.lang=guidePrefs.lang==="es"?"es-ES":"en-US";
+ r.interimResults=true;r.continuous=false;r.maxAlternatives=1;
+ let finals="",error="";
+ button.classList.add("listening");button.setAttribute("aria-pressed","true");
+ button.textContent=gt("Stop listening","Dejar de escuchar");
+ status.textContent=gt("Listening…","Escuchando…");
+ try{if(typeof guideStop==="function")guideStop();}catch(e){}
+ r.onresult=e=>{
+  if(v25Recognition!==r)return;
+  let f="",interim="";
+  for(let i=0;i<e.results.length;i++){
+   const t=e.results[i][0]&&e.results[i][0].transcript||"";
+   if(e.results[i].isFinal)f+=(f?" ":"")+t.trim();else interim+=(interim?" ":"")+t.trim();
+  }
+  finals=f.trim();
+  status.textContent=gt("Heard: ","Escuchado: ")+[finals,interim].filter(Boolean).join(" ");
+ };
+ r.onerror=e=>{
+  if(v25Recognition!==r)return;
+  if(e.error==="not-allowed"||e.error==="service-not-allowed")error=gt("Microphone or speech access was not allowed. You can still type.","No se permitió el acceso al micrófono o a la voz. Puedes seguir escribiendo.");
+  else if(e.error==="no-speech")error=gt("No speech was heard. Try again or type.","No se escuchó voz. Inténtalo de nuevo o escribe.");
+  else error=gt("Speech input could not finish. Try again or type.","No se pudo completar la entrada por voz. Inténtalo de nuevo o escribe.");
+ };
+ r.onend=()=>{
+  if(v25Recognition!==r)return;
+  v25Recognition=null;v25SpeechButton=null;
+  button.classList.remove("listening");button.setAttribute("aria-pressed","false");button.textContent=originalLabel;
+  if(!button.isConnected)return;
+  const inSheet=!!button.closest("#adOverlay");
+  if(!inSheet&&(flow!==originalFlow||current!==originalCurrent))return;
+  if(!inSheet&&(flow==="schedule"||flow==="photo")&&schedule!==originalSchedule)return;
+  if(!inSheet&&flow==="calc"&&calc!==originalCalc)return;
+  if(error){status.textContent=error;return;}
+  if(!finals){status.textContent=gt("No speech was recorded. Try again or type.","No se registró voz. Inténtalo de nuevo o escribe.");return;}
+  if(mode==="combined"){
+   const values=v25ParseScheduleSpeech(finals);
+   const form=button.closest('[data-ad-form="manualProtocol"]');
+   const applied=v25ApplyCombined(values,form);
+   const message=applied.length?gt("Recorded: ","Registrado: ")+applied.join(" · "):
+    gt("Heard: ","Escuchado: ")+finals+". "+gt("I couldn't find a dose or cycle length. Try again or type.","No encontré una dosis ni la duración del ciclo. Inténtalo de nuevo o escribe.");
+   if(form){status.textContent=message;v25.captureAll();}
+   else if(applied.length){
+    const corrected=document.getElementById("correctedOcrText");
+    const correction=corrected?corrected.value:null;
+    render(false);
+    const again=document.getElementById("correctedOcrText");if(again&&correction!==null)again.value=correction;
+    const st=document.querySelector("#screen .v25-combined .v25-speech-status");
+    if(st)st.textContent=message;
+    v25.captureAll();
+   }else status.textContent=message;
+   return;
+  }
+  if(!target||!target.isConnected)return;
+   const manualForm=target.closest('[data-ad-form="manualProtocol"]');
+   const primaryDose=mode==="dose"&&((manualForm&&target.name==="amount")||(!inSheet&&["schedule","photo"].includes(flow)&&["recordDoseInput","photo-dose"].includes(target.id)));
+   if(primaryDose){
+    const values=v25ParseScheduleSpeech(finals);
+    if(values.weeks!==undefined||values.off!==undefined||values.nextDose!==undefined){
+     // Let either dose microphone record the dose together with the cycle.
+     let applied;
+     if(manualForm&&values.dose!==undefined){
+      const d=v25ParseDose(values.dose);
+      if(d&&d.u&&!adUnits.includes(d.u)){status.textContent=gt("Heard: ","Escuchado: ")+finals+". "+gt("That value could not be entered here. Try again or type.","Ese valor no se pudo ingresar aquí. Inténtalo de nuevo o escribe.");return;}
+     }
+     applied=v25ApplyCombined(values,manualForm);
+     const message=applied.join(" · ");
+     if(!manualForm){
+      const corrected=document.getElementById("correctedOcrText");
+      const correction=corrected?corrected.value:null;
+      render(false);
+      const again=document.getElementById("correctedOcrText");if(again&&correction!==null)again.value=correction;
+     }
+     const root=manualForm||document.getElementById("screen");
+     const st=Array.from(root.querySelectorAll("[data-v25-speech-for]")).find(e=>e.dataset.v25SpeechFor===target.id);
+     if(st)st.querySelector(".v25-speech-status").textContent=gt("Recorded: ","Registrado: ")+(message||finals);
+     v25.captureAll();return;
+    }
+   }
+   const ok=v25ApplyField(target,finals,mode);
+  // Some change handlers can rerender the screen.
+  const live=status.isConnected?status:document.querySelector('[data-v25-speech-for="'+CSS.escape(target.id)+'"] .v25-speech-status');
+  if(live)live.textContent=ok?gt("Heard: ","Escuchado: ")+finals:
+    gt("Heard: ","Escuchado: ")+finals+". "+gt("That value could not be entered here. Try again or type.","Ese valor no se pudo ingresar aquí. Inténtalo de nuevo o escribe.");
+  if(ok&&!inSheet&&(mode==="weeks"||mode==="off")&&["weeks","off"].includes(current)){
+   render(false);
+   const st=document.querySelector('[data-v25-speech-for="'+CSS.escape(target.id)+'"] .v25-speech-status');
+   if(st)st.textContent=gt("Heard: ","Escuchado: ")+finals;
+  }
+  v25.captureAll();
+ };
+ try{r.start();}
+ catch(e){
+  v25StopSpeech();button.textContent=originalLabel;
+  status.textContent=gt("Speech input could not start. Try again or type.","No se pudo iniciar la entrada por voz. Inténtalo de nuevo o escribe.");
+ }
+}
+
+function v25SpeechControl(target,mode){
+ const box=document.createElement("div");box.className="v25-speech";box.setAttribute("data-no-translate","");
+ if(target&&target.id)box.dataset.v25SpeechFor=target.id;
+ const status=document.createElement("span");status.className="v25-speech-status";status.setAttribute("role","status");status.setAttribute("aria-live","polite");
+ const api=v25SpeechAPI();
+ if(!api){
+  status.textContent=gt("Speech input is not available in this browser. You can still type.","La entrada por voz no está disponible en este navegador. Puedes seguir escribiendo.");
+ }else{
+  const b=document.createElement("button");b.type="button";b.className="v25-speak";b.setAttribute("aria-pressed","false");
+  b.textContent=mode==="combined"?gt("Speak dose and cycle","Decir dosis y ciclo"):gt("Speak","Hablar");
+  b.addEventListener("click",()=>v25Listen(b,status,mode,target));
+  box.appendChild(b);
+ }
+ box.appendChild(status);
+ return box;
+}
+function v25AddSpeech(input,mode){
+ if(!input||input.dataset.v25SpeechAttached)return;
+ input.dataset.v25SpeechAttached="yes";
+ const box=v25SpeechControl(input,mode);
+ const label=input.closest("label.ad-field");
+ const item=label||input;
+ if(item.parentElement&&item.parentElement.classList.contains("ad-two")){
+  const grid=item.parentElement;
+  // Keep both fields side by side and place their speech controls below the pair.
+  let group=grid.nextElementSibling;
+  if(!group||!group.classList.contains("v25-pair-speech")){
+   group=document.createElement("div");group.className="v25-pair-speech";
+   grid.insertAdjacentElement("afterend",group);
+  }
+  const caption=label&&label.querySelector("span");
+  if(caption&&v25SpeechAPI())box.querySelector(".v25-speak").setAttribute("aria-label",gt("Speak","Hablar")+": "+caption.textContent);
+  if(caption){
+   const c=document.createElement("span");c.className="v25-speech-label";c.textContent=caption.textContent+":";
+   c.style.fontSize="12px";c.style.color="#597080";box.prepend(c);
+  }
+  group.appendChild(box);
+ }else item.insertAdjacentElement("afterend",box);
+}
+function v25CalendarTime(form){
+ const box=document.createElement("details");box.className="v25-time-calendar";box.setAttribute("data-no-translate","");
+ const dateValue=form?(form.elements.start&&form.elements.start.value||todayStr()):(schedule&&validDate(schedule.start)?schedule.start:todayStr());
+ let chosen=dateValue;
+ const time=()=>form?form.elements.time.value:(schedule.time||"");
+ box.innerHTML='<summary>'+esc(gt("Pick reminder time in calendar","Elegir hora del recordatorio en el calendario"))+'</summary><div class="v25-time-body"><label>'+esc(gt("Date","Fecha"))+'<input type="date" class="field v25-time-date" value="'+esc(chosen)+'"></label><div class="v25-time-month"></div><div class="v25-time-grid"></div><label>'+esc(gt("Exact time","Hora exacta"))+'<input type="time" class="field v25-time-exact" value="'+esc(time())+'"></label><button type="button" class="v25-time-set">'+esc(gt("Set reminder time","Guardar hora del recordatorio"))+'</button><p class="v25-time-status" role="status"></p></div>';
+ const date=box.querySelector(".v25-time-date"),exact=box.querySelector(".v25-time-exact"),month=box.querySelector(".v25-time-month"),grid=box.querySelector(".v25-time-grid"),status=box.querySelector(".v25-time-status");
+ const draw=()=>{
+  chosen=validDate(date.value)?date.value:chosen;
+  const d=parseDate(chosen),first=new Date(d.getFullYear(),d.getMonth(),1);
+  const count=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
+  let h='<div class="v25-month-head"><button type="button" data-month="-1" aria-label="'+esc(gt("Previous month","Mes anterior"))+'">‹</button><strong>'+esc(first.toLocaleDateString(guidePrefs.lang==="es"?"es":"en-US",{month:"long",year:"numeric"}))+'</strong><button type="button" data-month="1" aria-label="'+esc(gt("Next month","Mes siguiente"))+'">›</button></div><div class="v25-month-grid">';
+  dows.forEach(x=>h+='<span>'+esc(String(x).slice(0,2))+'</span>');
+  // dayIds determines which weekday is first.
+  const offset=(first.getDay()-Number(dayIds[0])+7)%7;
+  for(let i=0;i<offset;i++)h+='<span></span>';
+  for(let i=1;i<=count;i++){const value=ymd(new Date(d.getFullYear(),d.getMonth(),i));h+='<button type="button" data-date="'+value+'" class="'+(value===chosen?'on':'')+'" aria-pressed="'+(value===chosen)+'">'+i+'</button>';}
+  month.innerHTML=h+'</div>';
+ };
+ grid.innerHTML=Array.from({length:48},(_,i)=>{const t=pad(Math.floor(i/2))+":"+(i%2?"30":"00");return '<button type="button" data-time="'+t+'">'+esc(timeText(t))+'</button>';}).join("");
+ box.addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.date){date.value=b.dataset.date;draw();}
+  else if(b.dataset.month){
+   const d=parseDate(chosen);date.value=ymd(new Date(d.getFullYear(),d.getMonth()+Number(b.dataset.month),1));draw();
+  }else if(b.dataset.time){
+   exact.value=b.dataset.time;
+   grid.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
+  }else if(b.classList.contains("v25-time-set")){
+   if(!exact.value||!validDate(date.value)){status.textContent=gt("Choose a date and a time.","Elige una fecha y una hora.");return;}
+   if(form){
+    form.elements.time.value=exact.value;
+    v25.captureAll();
+   }else{
+    schedule.time=exact.value;
+    const input=document.querySelector('#screen [data-field="time"],#screen [data-photo-field="time"]');
+    if(input)input.value=exact.value;
+    v25.captureAll();
+   }
+   status.textContent=gt("Reminder time set to ","Hora del recordatorio: ")+timeText(exact.value)+gt(". The schedule start date stays the same."," . La fecha de inicio del horario no cambia.").replace(" .",".")+
+    (date.value!==dateValue?" "+gt("Selected calendar day: ","Día seleccionado: ")+shortDate(date.value)+".":"");
+  }
+ });
+ date.addEventListener("change",draw);
+ draw();
+ return box;
+}
+
+function v25Decorate(){
+ if(typeof adSetupMode==="function"&&adSetupMode())return;
+ const screen=document.getElementById("screen");
+ if(!adView&&screen){
+  const get=id=>screen.querySelector("#"+id);
+  v25AddSpeech(get("recordDoseInput"),"dose");
+  v25AddSpeech(get("phaseDose"),"dose");
+  v25AddSpeech(get("photo-dose"),"dose");
+  v25AddSpeech(get("photo-rangeText"),"text");
+  v25AddSpeech(get("nextDoseInput"),"dose");
+  v25AddSpeech(get("photo-nextDose"),"dose");
+  v25AddSpeech(screen.querySelector('[data-field="weeks"]'),"weeks");
+  v25AddSpeech(screen.querySelector('[data-field="off"]'),"off");
+  v25AddSpeech(get("photo-weeks"),"weeks");
+  v25AddSpeech(get("photo-off"),"off");
+  if(flow==="calc")v25AddSpeech(get("calcCustomInput"),"dose");
+  v25UpdateNextVisibility();
+
+  if((flow==="schedule"||flow==="photo")&&["peptide","recordDose","phase","photoFields","weeks","off"].includes(current)&&!screen.querySelector(".v25-combined")){
+   const panel=v25SpeechControl(null,"combined");panel.classList.add("v25-combined");
+   if(v25SpeechAPI()){
+    const hint=document.createElement("span");hint.className="v25-speech-hint";
+    hint.textContent=gt("Say your dose, weeks on, weeks off, or next cycle dose. Choose the reminder time on the calendar.","Di tu dosis, semanas de ciclo, semanas de descanso o la dosis del próximo ciclo. Elige la hora del recordatorio en el calendario.");
+    panel.insertBefore(hint,panel.querySelector(".v25-speech-status"));
+   }
+   // Unsupported browsers already show the message beneath individual fields.
+   if(v25SpeechAPI()||current==="peptide"){
+    const anchor=screen.querySelector(".question");
+    if(current==="photoFields"&&anchor)anchor.insertAdjacentElement("afterend",panel);
+    else{
+     const foot=screen.querySelector("#adLegacyFoot");
+     if(foot)foot.insertAdjacentElement("beforebegin",panel);else screen.appendChild(panel);
+    }
+   }
+  }
+  if((flow==="schedule"||flow==="photo")&&["peptide","recordDose","phase","photoFields"].includes(current)&&!screen.querySelector(".v25-write-protocol")){
+   const b=document.createElement("button");b.type="button";b.className="secondary v25-write-protocol";b.dataset.v25Proto="new";b.setAttribute("data-no-translate","");
+   b.textContent=gt("Write and save my own reference protocol","Escribir y guardar mi propio protocolo de referencia");
+   const picker=screen.querySelector(".saved-dose");
+   if(picker)picker.appendChild(b);
+   else if(current==="recordDose"){
+    const input=get("recordDoseInput"),label=input&&screen.querySelector('label[for="recordDoseInput"]');
+    if(label)label.insertAdjacentElement("beforebegin",b);
+   }else{
+    const foot=screen.querySelector("#adLegacyFoot");
+    if(foot)foot.insertAdjacentElement("beforebegin",b);else screen.appendChild(b);
+   }
+  }
+  if(current==="time"||current==="photoFields"){
+   const input=screen.querySelector('[data-field="time"],[data-photo-field="time"]');
+   if(input&&!input.dataset.v25Calendar){
+    input.dataset.v25Calendar="yes";
+    (input.closest(".photo-field")||input).insertAdjacentElement("afterend",v25CalendarTime(null));
+   }
+  }
+ }
+ const form=adOverlay&&!adOverlay.hidden?adOverlay.querySelector("form[data-ad-form]"):null;
+ if(form){
+  const kind=form.dataset.adForm;
+  const f=n=>Array.from(form.elements).find(e=>e.name===n);
+  if(kind==="dose")v25AddSpeech(f("amount"),"dose");
+  if(kind==="compound")v25AddSpeech(f("dose"),"dose");
+  if(kind==="calc")v25AddSpeech(f("amount"),"dose");
+  if(kind==="manualProtocol"){
+   v25AddSpeech(f("name"),"text");
+   v25AddSpeech(f("compound"),"text");
+   v25AddSpeech(f("amount"),"dose");
+   v25AddSpeech(f("weeks"),"weeks");
+   v25AddSpeech(f("off"),"off");
+   v25AddSpeech(f("nextDose"),"dose");
+   v25AddSpeech(f("notes"),"text");
+   if(!form.querySelector(".v25-combined")){
+    const panel=v25SpeechControl(null,"combined");panel.classList.add("v25-combined");
+    if(v25SpeechAPI()){
+     const hint=document.createElement("span");hint.className="v25-speech-hint";
+     hint.textContent=gt("Say your dose, weeks on, weeks off, or next cycle dose.","Di tu dosis, semanas de ciclo, semanas de descanso o la dosis del próximo ciclo.");
+     panel.insertBefore(hint,panel.querySelector(".v25-speech-status"));
+     const intro=form.querySelector(".ad-muted");if(intro)intro.insertAdjacentElement("afterend",panel);
+    }
+   }
+   const cal=form.querySelector("[data-v25-manual-calendar]");
+   if(cal&&!cal.childElementCount)cal.appendChild(v25CalendarTime(form));
+  }
+ }
+}
+
+const v25OpenManual=v25.decorate(v25ManualForm);
+const v25PreviousAction=adAction;
+adAction=function(a,v,button){
+ if(!adSetupMode()&&a==="v25Manual"){v25OpenManual(v||"");return;}
+ if(!adSetupMode()&&a==="v25EditManual"){v25OpenManual(v||"");return;}
+ return v25PreviousAction.apply(this,arguments);
+};
+window.addEventListener("click",e=>{
+ const b=e.target instanceof Element?e.target.closest("[data-v25-proto]"):null;
+ if(!b)return;
+ e.preventDefault();e.stopImmediatePropagation();
+ if(adSetupMode())return;
+ if(b.dataset.v25Proto==="new")v25OpenManual("");
+ else if(b.dataset.v25Proto==="edit")v25OpenManual(b.dataset.v25Value||"");
+} ,true);
+document.getElementById("screen").addEventListener("input",e=>{
+ if(e.target.matches("[data-v25-next]")){schedule.nextDose=e.target.value;showError("");}
+ if(e.target.matches('[data-field="off"],[data-photo-field="off"],[data-photo-field="frequency"]'))v25UpdateNextVisibility();
+},true);
+document.getElementById("screen").addEventListener("input",e=>{
+ if(e.target.matches('[data-field="off"],[data-photo-field="off"],[data-photo-field="frequency"]'))v25UpdateNextVisibility();
+});
+
+adOverlay.addEventListener("change",e=>{
+ const f=e.target.closest('[data-ad-form="manualProtocol"]');
+ if(f)v25ManualToggle(f);
+});
+// Stop an active microphone when its screen is replaced.
+new MutationObserver(()=>{
+ if(v25SpeechButton&&!v25SpeechButton.isConnected)v25StopSpeech();
+}).observe(document.body,{childList:true,subtree:true});
+
+const v25Style=document.createElement("style");
+v25Style.textContent=[
+"#v25DraftDialog{position:fixed;inset:0;z-index:3000;display:flex;align-items:flex-end;justify-content:center;background:rgba(20,38,54,.42);backdrop-filter:blur(3px);color:#203448}",
+"#v25DraftDialog[hidden]{display:none!important}",
+"#v25DraftDialog .v25-panel{width:min(500px,100%);max-height:90dvh;overflow:auto;box-sizing:border-box;background:#f8fbfd;border-radius:28px 28px 0 0;padding:22px 18px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px #18354a30}",
+"#v25DraftDialog h2{margin:0 0 6px;font-size:22px}",
+"#v25DraftDialog p{margin:0 0 14px;color:#5c7080;font-size:14px;line-height:1.4}",
+".v25-draft-item{padding:12px 0;border-top:1px solid #e3edf3}.v25-draft-item:first-of-type{border-top:0}",
+".v25-draft-item strong{display:block;font-size:15px;color:#203448}",
+".v25-draft-summary{display:block;margin-top:3px;color:#5c7080;font-size:13px;overflow-wrap:anywhere}",
+".v25-draft-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}",
+".v25-draft-actions button,#v25DraftDialog .v25-later,.v25-speak,.v25-time-set{min-height:44px;border-radius:30px;padding:9px 12px;font:inherit;font-size:14px;font-weight:650;cursor:pointer;border:1px solid transparent}",
+".v25-draft-actions .v25-continue,.v25-time-set{background:linear-gradient(110deg,#218fd8,#329fe5);color:#fff}",
+".v25-draft-actions .v25-restart{background:#f0f7fb;color:#1d6f9f;border-color:#d7e7f0}",
+"#v25DraftDialog .v25-later{width:100%;margin-top:12px;background:transparent;color:#147fc8}",
+".v25-card-title{margin:0 0 4px;font-size:17px}.v25-drafts{border-color:#c9e7f8!important}",
+".v25-speech{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:6px 0 12px;text-align:left}",
+".v25-speak{min-height:36px;padding:6px 14px;background:#eef7fd;color:#176fa7;border:1px solid #cfe6f4;font-size:13px}",
+".v25-speak.listening{background:#b83c55;color:#fff;border-color:#b83c55}",
+".v25-speech-status{font-size:12px;line-height:1.4;color:#597080;overflow-wrap:anywhere;flex:1 1 140px}",
+".v25-speech-status:empty{display:none}",
+".v25-combined{background:#fff;border:1px solid #dbeaf3;border-radius:18px;padding:12px;margin:14px 0}",
+".v25-speech-hint{flex:1 1 160px;font-size:12px;line-height:1.4;color:#597080}",
+".v25-next-dose{margin:18px 0}.v25-next-dose[hidden],.v25-speech[hidden]{display:none!important}",
+".v25-next-dose>label{display:block;margin-bottom:8px;font-weight:600}",
+".v25-next-dose .note{font-size:12px;margin:6px 0 0}",
+".v25-manual-notes,.v25-manual-badge{white-space:pre-wrap;overflow-wrap:anywhere}",
+".v25-time-calendar{margin:10px 0 16px;padding:12px;background:#fff;border:1px solid #dbeaf3;border-radius:18px}",
+".v25-time-calendar summary{cursor:pointer;color:#176fa7;font-size:14px;font-weight:650}",
+".v25-time-body{margin-top:12px}.v25-time-body label{display:block;font-size:13px;margin:10px 0}",
+".v25-month-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}",
+".v25-month-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;font-size:12px}",
+".v25-time-calendar button{font:inherit;border:1px solid #dbeaf3;background:#f4faff;color:#203448;border-radius:10px;min-height:34px;cursor:pointer}",
+".v25-month-grid button{padding:2px}",
+".v25-time-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;max-height:180px;overflow:auto;margin:12px 0}",
+".v25-time-grid button{font-size:12px;padding:3px}",
+".v25-time-calendar button.on{background:#218fd8;color:#fff;border-color:#218fd8}",
+".v25-time-calendar .v25-time-set{width:100%;color:#fff;background:linear-gradient(110deg,#218fd8,#329fe5);border-radius:30px}",
+".v25-time-status{font-size:12px;color:#597080}",
+"[data-v25-custom][hidden],[data-v25-cycle][hidden]{display:none!important}"
+].join("\n");
+document.head.appendChild(v25Style);
+
+v25.ready();
+
 // Preserve an unfinished new setup across reloads; never force existing users through it.
 try{
  const completed=JSON.parse(localStorage.getItem(AD_SETUP_KEY)||"null");
@@ -13633,6 +15188,7 @@ else{
  adLegacyReset();
  adOpen("home");
 }
+v25.initial();
 
 </script>
 <!-- OCR bundled locally: Tesseract.js 7.0.0 and Tesseract.js-core 7.0.0 (Apache-2.0).
